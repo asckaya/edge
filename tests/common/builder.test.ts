@@ -66,6 +66,28 @@ describe("buildProxyUri", () => {
 		expect(uri).toContain("#Hy2-Node");
 	});
 
+	test("builds hysteria2 with numeric hop-interval and mport", () => {
+		// Raw YAML commonly writes `hop-interval: 30` (a bare number, as in
+		// mihomo's own docs). The schema must accept it and the URI must carry
+		// it through; a strict string-only schema previously dropped the whole
+		// node at coerce time.
+		const node: ProxyNode = {
+			name: "Hy2-Hop",
+			type: "hysteria2",
+			server: "hy2.server.com",
+			port: 18443,
+			password: "password",
+			sni: "sni.com",
+			ports: "20000-50000",
+			"hop-interval": 30,
+		};
+
+		const uris = buildProxyUri(node);
+		expect(uris).toHaveLength(1);
+		expect(uris[0]).toContain("mport=20000-50000");
+		expect(uris[0]).toContain("hop-interval=30");
+	});
+
 	test("builds tuic protocol", () => {
 		const node: ProxyNode = {
 			name: "TUIC-Node",

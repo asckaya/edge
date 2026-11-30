@@ -232,3 +232,29 @@ describe("coerceProxyNode snake_case → kebab-case normalization", () => {
 		expect(node?.["pinned-certchain-sha256"]).toBe("sha256:abc");
 	});
 });
+
+describe("coerceProxyNode keeps hysteria2 nodes with hop settings", () => {
+	const base = {
+		name: "Hy2",
+		type: "hysteria2",
+		server: "hy2.example.com",
+		port: 18443,
+		password: "p",
+		sni: "s.example.com",
+	};
+
+	test("numeric hop-interval (mihomo-style bare number) is accepted", () => {
+		// Regression: a string-only schema dropped the entire node, silently
+		// removing both hy2 entries from the built target URL.
+		const node = coerceProxyNode({ ...base, ports: "20000-50000", "hop-interval": 30 });
+		expect(node).not.toBeNull();
+		expect(node?.type).toBe("hysteria2");
+		expect(node?.ports).toBe("20000-50000");
+		expect(node?.["hop-interval"]).toBe(30);
+	});
+
+	test("string hop-interval (sing-box style, incl. range) is accepted", () => {
+		expect(coerceProxyNode({ ...base, "hop-interval": "30s" })).not.toBeNull();
+		expect(coerceProxyNode({ ...base, "hop-interval": "15-30" })).not.toBeNull();
+	});
+});

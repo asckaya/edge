@@ -23,7 +23,9 @@ export const Hysteria2Schema = v.object({
 	"obfs-password": v.optional(v.string()),
 	up: v.optional(v.union([v.number(), v.string()])),
 	down: v.optional(v.union([v.number(), v.string()])),
-	"hop-interval": v.optional(v.string()),
+	// mihomo accepts a bare number of seconds or a range string like "15-30";
+	// sing-box conversion normalizes numbers to "30s" via toDuration().
+	"hop-interval": v.optional(v.union([v.number(), v.string()])),
 	"fast-open": v.optional(v.boolean()),
 	fingerprint: v.optional(v.string()),
 	// mihomo-only tuning surface (hysteria2.en.md).
