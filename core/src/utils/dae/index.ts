@@ -78,6 +78,21 @@ const FORCED_OUTBOUND: Record<string, string> = {
 
 const DEFINITIONS_BY_TAG = new Map(RULE_SET_DEFINITIONS.map((d) => [d.tag, d]));
 
+/**
+ * dae bundles its own geosite/geoip dat (v2fly, 2026-11 build), which is narrower
+ * than the MetaCubeX sets the rule providers use: no attribute tags (`…@cn`) and
+ * geoip holds country codes only. Emitting an unknown code aborts startup, so
+ * unexpressible sets are dropped instead.
+ */
+const DAE_UNSUPPORTED_SITE = new Set(["apple-cn", "win-update"]);
+
+function daeCode(definition: { tag: string; kind: string; remoteName?: string }): string | null {
+	const code = (definition.remoteName ?? definition.tag).toLowerCase();
+	if (definition.kind === "geoip")
+		return /^[a-z]{2}$/.test(code) || code === "private" ? code : null;
+	return code.includes("@") || DAE_UNSUPPORTED_SITE.has(code) ? null : code;
+}
+
 function quote(value: string): string {
 	return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 }
@@ -91,8 +106,9 @@ function ruleSetPredicate(tag: string): string | null {
 	const definition = DEFINITIONS_BY_TAG.get(tag);
 	// Custom-URL sets (emby, adblockfilters) are not in dae's geosite dat.
 	if (!definition || definition.url) return null;
-	const remoteName = definition.remoteName ?? definition.tag;
-	return definition.kind === "geoip" ? `dip(geoip:${remoteName})` : `domain(geosite:${remoteName})`;
+	const code = daeCode(definition);
+	if (!code) return null;
+	return definition.kind === "geoip" ? `dip(geoip:${code})` : `domain(geosite:${code})`;
 }
 
 function predicateFor(rule: RouteRuleDefinition): string | null {
