@@ -181,12 +181,22 @@ Linux 上的 eBPF 转发端，配置是自定义 DSL（不是 YAML）。两者�
 - 协议只保留 dae 家族能内联的 11 种（honk 9 种），snell / wireguard / tailscale / mieru / masque / trusttunnel / easytier 会被跳过
 - 分组用 `policy: select(0)`，可在运行时切换，但 dae 自身没有客户端 UI（需要 daed 之类面板）
 
-配置生成后可以用官方镜像校验（dae 是 Linux 二进制）：
+配置生成后可以用官方镜像校验（dae 是 Linux 二进制；`dae validate` 会建 eBPF 控制面，所以需要特权容器 + 容器内挂 bpffs，这些都已封装）：
 
 ```bash
 docker pull daeuniverse/dae:latest
 pnpm dae:validate
 ```
+
+honk 是 Linux Rust 二进制（暂无 macOS 版、无官方镜像），跑 `--mock-ebpf` 即可只校验配置：
+
+```bash
+# https://github.com/daeuniverse/honk/releases
+docker run --rm -v "$PWD/honk-core:/h:ro" -v "$PWD:/cfg" --entrypoint sh daeuniverse/dae:latest \
+  -c 'timeout 15 /h --mock-ebpf -c /cfg/honk.dae --data-dir /tmp/hdata'
+```
+
+honk 的订阅必须写 `route: direct`：它默认按 `final` 组下载订阅，而该组的节点又来自这个订阅，会报 `its download route 'final' has no usable node yet`。
 
 ## 常用示例
 

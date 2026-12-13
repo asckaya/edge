@@ -250,7 +250,7 @@ export function renderDaeConfig({
 					})
 					.filter(Boolean)
 					.join("\n")}\n}\n`
-			: `subscription {\n  edge: ${quote(subscriptionUrl ?? "")} {\n    ua: 'mihomo clash.meta'\n  }\n}\n`;
+			: `subscription {\n  edge: ${quote(subscriptionUrl ?? "")} {\n    ua: 'mihomo clash.meta'\n    # The download must not depend on the nodes it provides.\n    route: direct\n  }\n}\n`;
 
 	return [
 		header.join("\n"),

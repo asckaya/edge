@@ -69,6 +69,8 @@ describe("dae renderer", () => {
 		expect(config).toContain("'https://edge.example/?type=mihomo'");
 		expect(config).not.toContain("node {");
 		expect(config).toContain("filter: subtag(edge)");
+		// A subscription may not depend on the nodes it provides: honk refuses the fetch.
+		expect(config).toContain("route: direct");
 	});
 
 	test("every rule line is a predicate pointing at a declared group or builtin", () => {
