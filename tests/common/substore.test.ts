@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import YAML from "yaml";
-import { renderSubStoreConfig, sanitizeSubStoreNodes } from "../../core/src/utils/substore";
+import { sanitizeExternalNodes } from "../../core/src/utils/proxy-node";
+import { renderSubStoreConfig } from "../../core/src/utils/substore";
 
 /** Nodes shaped the way Sub-Store hands them to a script. */
 const NODES = [
@@ -44,9 +45,9 @@ const NODES = [
 	},
 ];
 
-describe("sanitizeSubStoreNodes", () => {
+describe("sanitizeExternalNodes", () => {
 	test("drops Sub-Store bookkeeping and platform-only fields", () => {
-		const [node] = sanitizeSubStoreNodes(NODES);
+		const [node] = sanitizeExternalNodes(NODES);
 		expect(node).toBeDefined();
 		for (const key of Object.keys(node ?? {})) {
 			expect(key.startsWith("_")).toBe(false);
@@ -56,9 +57,9 @@ describe("sanitizeSubStoreNodes", () => {
 	});
 
 	test("removes the implicit tls flag for TLS-only protocols", () => {
-		const trojan = sanitizeSubStoreNodes([NODES[2]]).at(0);
+		const trojan = sanitizeExternalNodes([NODES[2]]).at(0);
 		expect(trojan?.tls).toBeUndefined();
-		const hysteria2 = sanitizeSubStoreNodes([NODES[1]]).at(0);
+		const hysteria2 = sanitizeExternalNodes([NODES[1]]).at(0);
 		expect(hysteria2?.tls).toBeUndefined();
 	});
 });

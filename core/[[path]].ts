@@ -9,6 +9,7 @@ import { inferConfigTypeFromUserAgent, resolveMode } from "./src/utils/config-ta
 import { buildMihomoConfig } from "./src/utils/mihomo";
 import { parseProxyTextToNodes, renderProxyYaml } from "./src/utils/proxy-parser";
 import { buildSingBoxConfig } from "./src/utils/sing-box/index";
+import { renderDaeConfig } from "./src/utils/dae";
 import { fetchSubscriptionNodes, parseSubscriptionContent } from "./src/utils/subscription-parser";
 
 export const app = new Hono<{ Bindings: EdgeEnv }>();
@@ -114,6 +115,36 @@ app.get("*", async (c) => {
 			{
 				"Content-Type": "text/plain; charset=utf-8",
 			},
+		);
+	}
+
+	if (configType === "dae" || configType === "honk") {
+		if (mode === "granular") {
+			return c.text(
+				`${configType} supports mode=solo|category only. Use type=mihomo or type=sing-box for granular.`,
+				400,
+				{ "Content-Type": "text/plain; charset=utf-8" },
+			);
+		}
+
+		const customNodes = customProxiesRaw ? parseSubscriptionContent(customProxiesRaw) : [];
+		const resolvedSubscriptions =
+			subscriptions.length > 0 ? await fetchSubscriptionNodes(subscriptions, "mihomo") : [];
+		const nodes = [...resolvedSubscriptions.flatMap((sub) => sub.nodes), ...customNodes];
+
+		const subscriptionUrl = new URL(c.req.url);
+		subscriptionUrl.searchParams.set("type", "mihomo");
+		subscriptionUrl.searchParams.delete("mode");
+
+		return c.text(
+			renderDaeConfig({
+				flavor: configType,
+				mode,
+				nodes,
+				subscriptionUrl: subscriptionUrl.toString(),
+			}),
+			200,
+			{ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" },
 		);
 	}
 

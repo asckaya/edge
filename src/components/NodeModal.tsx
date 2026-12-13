@@ -19,6 +19,8 @@ const KERNEL_LABELS: Record<KernelId, { zh: string; en: string }> = {
 	mihomo: { zh: "Mihomo", en: "Mihomo" },
 	stash: { zh: "Stash", en: "Stash" },
 	"sing-box": { zh: "sing-box", en: "sing-box" },
+	dae: { zh: "dae", en: "dae" },
+	honk: { zh: "honk", en: "honk" },
 };
 
 export default function NodeModal({ isOpen, onClose, onInject, lang = "zh", kernel }: Props) {

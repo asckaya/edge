@@ -153,6 +153,41 @@ type  mode  secret  proxies  gh_proxy
 ?type=mihomo&mode=category
 ```
 
+## dae / honk
+
+Linux 上的 eBPF 转发端，配置是自定义 DSL（不是 YAML）。两者输出结构相同，差别在节点来源：
+
+```text
+?type=dae&mode=solo       # 节点内联进配置（dae 不认 Clash 订阅，只认分享链接）
+?type=honk&mode=category  # honk 能读 Clash YAML，所以反向订阅 type=mihomo 的输出
+```
+
+支持 `type` 里新增的两个值，`mode` 只支持 `solo` / `category`（`granular` 会返回 400——dae 没有远端规则集，上百个分组只会变成内存负担）。
+
+映射关系：
+
+| 我们的规则            | dae                       |
+| --------------------- | ------------------------- |
+| `RULE-SET,netflix`    | `domain(geosite:netflix)` |
+| `RULE-SET,cn-ip`      | `dip(geoip:cn)`           |
+| `RULE-SET,private-ip` | `dip(geoip:private)`      |
+| 广告 / 其它 reject    | `-> block`                |
+| `MATCH,...`           | `fallback: <组>`          |
+
+局限（会体现在文件头的 `# dropped rules` / `# skipped protocols` 注释里）：
+
+- 没有远端规则集：`emby`、`adblockfilters` 这类自定义集合无法表达，直接丢弃
+- 没有 fake-ip，DNS 段按 dae 的 `upstream` + `request/response` 重写
+- 协议只保留 dae 家族能内联的 11 种（honk 9 种），snell / wireguard / tailscale / mieru / masque / trusttunnel / easytier 会被跳过
+- 分组用 `policy: select(0)`，可在运行时切换，但 dae 自身没有客户端 UI（需要 daed 之类面板）
+
+配置生成后可以用官方镜像校验（dae 是 Linux 二进制）：
+
+```bash
+docker pull daeuniverse/dae:latest
+pnpm dae:validate
+```
+
 ## 常用示例
 
 ### 单订阅 + Mihomo + 分类模式

@@ -152,6 +152,7 @@ Known protocol gaps (deliberately not implemented): `ssh`, `sudoku`, `shadowquic
 - **Protocol support matrix**: `core/src/utils/protocol-registry.ts`.
 - **Field rewrite rules**: `core/src/utils/kernel-field-tables.ts`.
 - **Frontend protocol warnings**: `src/lib/protocol-support.ts`.
+- **dae / honk**: `core/src/utils/dae/index.ts` renders the dae DSL (`type=dae|honk`, solo/category only). dae cannot read Clash YAML (subscription parsing is SIP008/base64 only), so `dae` inlines share links via `buildProxyUri`; `honk` subscribes back to the same URL with `type=mihomo`. Rules map through `rule_set` → `domain(geosite:…)`/`dip(geoip:…)`; custom-URL sets and `sniff`/`hijack-dns` are dropped and counted in the file header. `pnpm dae:validate` runs the real parser in Docker.
 - **Sub-Store script**: `scripts/build-substore.ts` bundles `core/src/utils/substore.ts` + the same rule/group sources into `substore/edge.js` (repo root, outside `public/` so no Worker request is spent serving it; Sub-Store loads it from GitHub raw); the glue lives in `scripts/substore/operator.js` and reads `mode`/`kernel`/`secret`/`collection`/`gh_proxy` from `$arguments` or the output link. Rebuild with `pnpm build:substore` after changing rules.
 - **Short-link console**: `src/app/links.tsx` (page) + `src/lib/links.ts` (storage/API contract).
 - **Shared layout**: `src/components/layout/SiteNav.tsx`, `SiteFooter.tsx`, `SectionHead.tsx`.

@@ -20,6 +20,55 @@ function normalizePort(port: unknown): number | string | undefined {
 	return undefined;
 }
 
+/** Sub-Store platform metadata that must not leak into a generated config. */
+const EXTERNAL_ONLY_KEYS = new Set([
+	"underlying-proxy",
+	"dialer-proxy",
+	"detour",
+	"ip-version",
+	"block-quic",
+	"test-url",
+	"test-timeout",
+	"tls-fingerprint",
+	"ports",
+	"hop-interval",
+	"interface-name",
+	"name-cert-verify",
+]);
+
+/** Protocols where `tls: true` is external bookkeeping rather than a config field. */
+const IMPLICIT_TLS = new Set([
+	"trojan",
+	"hysteria2",
+	"tuic",
+	"anytls",
+	"juicity",
+	"naive",
+	"shadowtls",
+	"wireguard",
+]);
+
+/**
+ * Rebuild nodes handed to us by an external manager (Sub-Store): drop `_`-prefixed
+ * bookkeeping and platform-only fields, then normalize the rest.
+ */
+export function sanitizeExternalNodes(nodes: unknown[]): LooseProxyNode[] {
+	const cleaned: LooseProxyNode[] = [];
+	for (const input of nodes) {
+		if (!input || typeof input !== "object") continue;
+		const source = input as Record<string, unknown>;
+		const node: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(source)) {
+			if (key.startsWith("_") || EXTERNAL_ONLY_KEYS.has(key)) continue;
+			if (key === "tls" && IMPLICIT_TLS.has(String(source.type).toLowerCase())) continue;
+			node[key] = value;
+		}
+		const coerced = coerceProxyNode(node);
+		if (coerced) cleaned.push(coerced);
+	}
+	return cleaned;
+}
+
 /** snake_case / camelCase → the canonical kebab-case field names in `AnyProxySchema`. */
 export const KEY_MAPPINGS: Record<string, string> = {
 	peer_public_key: "peer-public-key",

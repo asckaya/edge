@@ -424,7 +424,7 @@ export const AnyProxySchema = v.variant("type", [
 
 export type ProxyNode = v.InferOutput<typeof AnyProxySchema>;
 
-export const CONFIG_TYPES = ["mihomo", "stash", "sing-box"] as const;
+export const CONFIG_TYPES = ["mihomo", "stash", "sing-box", "dae", "honk"] as const;
 export const CONFIG_MODES = ["solo", "category", "granular"] as const;
 
 export const ConfigTypeSchema = v.picklist(CONFIG_TYPES);

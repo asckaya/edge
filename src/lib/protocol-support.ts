@@ -1,4 +1,5 @@
 import type { ConfigType } from "../../core/src/types";
+import { DAE_PROTOCOLS, HONK_PROTOCOLS } from "../../core/src/utils/dae/protocols";
 import { KERNEL_PROTOCOL_SUPPORT } from "../../core/src/utils/protocol-registry";
 
 export type KernelId = ConfigType;
@@ -48,6 +49,8 @@ const KERNEL_LABELS: Record<KernelId, { zh: string; en: string }> = {
 	mihomo: { zh: "Mihomo", en: "Mihomo" },
 	stash: { zh: "Stash", en: "Stash" },
 	"sing-box": { zh: "sing-box", en: "sing-box" },
+	dae: { zh: "dae", en: "dae" },
+	honk: { zh: "honk", en: "honk" },
 };
 
 /**
@@ -55,6 +58,8 @@ const KERNEL_LABELS: Record<KernelId, { zh: string; en: string }> = {
  * For sing-box, both 'outbound' and 'endpoint' count as supported.
  */
 function isSupportedByKernel(protocol: string, kernel: KernelId): boolean {
+	if (kernel === "dae") return DAE_PROTOCOLS.has(protocol);
+	if (kernel === "honk") return HONK_PROTOCOLS.has(protocol);
 	const entry = (
 		KERNEL_PROTOCOL_SUPPORT as Record<
 			string,

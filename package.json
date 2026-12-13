@@ -18,7 +18,8 @@
 		"short": "tsx scripts/gen-short.ts",
 		"version:update": "node scripts/update-version.js",
 		"prepare": "husky",
-		"build:substore": "tsx scripts/build-substore.ts"
+		"build:substore": "tsx scripts/build-substore.ts",
+		"dae:validate": "tsx scripts/validate-dae.ts"
 	},
 	"dependencies": {
 		"@cloudflare/vite-plugin": "^1.45.1",
