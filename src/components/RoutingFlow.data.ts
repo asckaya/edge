@@ -1,16 +1,20 @@
 import {
 	Ban,
-	Bot,
+	Cloud,
 	Code,
+	Gem,
 	Globe,
 	HardDrive,
-	HelpCircle,
+	Layers,
 	Network,
+	Radio,
 	Shuffle,
+	Sparkles,
 	Tv,
 	Zap,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import type { ConfigMode } from "../../core/src/types";
 
 export interface FlowItem {
 	name: string;
@@ -25,545 +29,154 @@ export interface FlowStep {
 }
 
 export type Lang = "zh" | "en";
-export type Mode = "" | "-dual" | "-white" | "-black";
+export type Mode = ConfigMode;
 export interface FlowData {
 	title: string;
 	desc: string;
 	steps: FlowStep[];
 }
 
+const RED = "text-danger bg-danger/5";
+const GREEN = "text-ok bg-ok/5";
+const BLUE = "text-link bg-link/5";
+const VIOLET = "text-violet bg-violet/5";
+const AMBER = "text-warn bg-warn/5";
+
+const input: FlowStep["items"] = [
+	{ name: "DNS", icon: Network, color: BLUE },
+	{ name: "TCP / UDP", icon: Shuffle, color: VIOLET },
+];
+
+const exits = (extra: FlowItem[]): FlowStep => ({ title: "3. Outbounds", items: extra });
+
 export const FLOW_DATA: Record<Mode, Record<Lang, FlowData>> = {
-	"-dual": {
+	solo: {
 		zh: {
-			title: "双模智能分流架构 (Dual-Mode)",
-			desc: "合并海外特化场景，大幅精简节点选择页面，推荐日常主力使用。",
+			title: "极简：一个出口",
+			desc: "没有场景分组。国内/私有/BT 直连，广告拦截，锁区站点走对应地区节点，其余全部走代理。",
 			steps: [
+				{ title: "1. 流量入口", items: input },
 				{
-					title: "1. 流量入口 (Input)",
+					title: "2. 规则",
 					items: [
-						{ name: "DNS 流量 (端口53/UDP)", icon: Network, color: "text-link bg-link/5" },
-						{ name: "国外流量 (QUIC/UDP 443)", icon: Zap, color: "text-warn bg-warn/5" },
-						{ name: "全部应用流量", icon: Shuffle, color: "text-violet bg-violet/5" },
+						{ name: "国内 / 私有 / BT / NTP", icon: HardDrive, color: GREEN, tag: "DIRECT" },
+						{ name: "广告与跟踪", icon: Ban, color: RED, tag: "REJECT" },
+						{ name: "锁区站点（DMM/巴哈/BBC）", icon: Tv, color: AMBER, tag: "REGION" },
+						{ name: "其余全部", icon: Globe, color: VIOLET, tag: "PROXY" },
 					],
 				},
-				{
-					title: "2. 分流核心 (Rules)",
-					items: [
-						{
-							name: "拦截非国区 QUIC 流量",
-							tag: "REJECT",
-							icon: Ban,
-							color: "text-danger bg-danger/5",
-						},
-						{
-							name: "本地 / 私有 / 大陆规则 (CN)",
-							tag: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5",
-						},
-						{
-							name: "海外规则集 (AI / 视频 / 开发)",
-							tag: "PROXY",
-							icon: Globe,
-							color: "text-magenta bg-magenta/5",
-						},
-						{
-							name: "漏网之鱼 (未匹配流量)",
-							tag: "PROXY",
-							icon: HelpCircle,
-							color: "text-mute bg-ink/5",
-						},
-					],
-				},
-				{
-					title: "3. 出口策略组 (Outbounds)",
-					items: [
-						{ name: "REJECT", icon: Ban, color: "text-danger bg-danger/5 border-danger/25" },
-						{
-							name: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5 border-ink/20",
-						},
-						{
-							name: "🚀 节点选择 (统一出口)",
-							icon: Globe,
-							color: "text-violet bg-violet/5 border-violet/25",
-						},
-					],
-				},
+				exits([
+					{ name: "DIRECT", icon: HardDrive, color: GREEN },
+					{ name: "🚀 节点选择", icon: Globe, color: VIOLET },
+				]),
 			],
 		},
 		en: {
-			title: "Dual-Mode Smart Routing",
-			desc: "Consolidates all foreign scenarios into a single outbound for a cleaner UI.",
+			title: "Solo — single exit",
+			desc: "No scenario groups. CN/private/BT direct, ads blocked, region-locked sites use their regional node, everything else proxied.",
 			steps: [
+				{ title: "1. Input", items: input },
 				{
-					title: "1. Input Traffic",
+					title: "2. Rules",
 					items: [
-						{
-							name: "DNS Traffic (Port 53/UDP)",
-							icon: Network,
-							color: "text-link bg-link/5",
-						},
-						{ name: "Foreign QUIC (UDP 443)", icon: Zap, color: "text-warn bg-warn/5" },
-						{ name: "App Traffic", icon: Shuffle, color: "text-violet bg-violet/5" },
+						{ name: "CN / private / BT / NTP", icon: HardDrive, color: GREEN, tag: "DIRECT" },
+						{ name: "Ads & tracking", icon: Ban, color: RED, tag: "REJECT" },
+						{ name: "Region-locked sites", icon: Tv, color: AMBER, tag: "REGION" },
+						{ name: "Everything else", icon: Globe, color: VIOLET, tag: "PROXY" },
 					],
 				},
-				{
-					title: "2. Matching Rules",
-					items: [
-						{
-							name: "Block Foreign QUIC (HTTP/3)",
-							tag: "REJECT",
-							icon: Ban,
-							color: "text-danger bg-danger/5",
-						},
-						{
-							name: "Local / Private / China Rules",
-							tag: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5",
-						},
-						{
-							name: "Foreign Rules (AI/Media/Dev)",
-							tag: "PROXY",
-							icon: Globe,
-							color: "text-magenta bg-magenta/5",
-						},
-						{
-							name: "Final Match (Unmatched)",
-							tag: "PROXY",
-							icon: HelpCircle,
-							color: "text-mute bg-ink/5",
-						},
-					],
-				},
-				{
-					title: "3. Outbounds",
-					items: [
-						{ name: "REJECT", icon: Ban, color: "text-danger bg-danger/5 border-danger/25" },
-						{
-							name: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5 border-ink/20",
-						},
-						{
-							name: "🚀 Proxy Select (Unified)",
-							icon: Globe,
-							color: "text-violet bg-violet/5 border-violet/25",
-						},
-					],
-				},
+				exits([
+					{ name: "DIRECT", icon: HardDrive, color: GREEN },
+					{ name: "🚀 Proxy Select", icon: Globe, color: VIOLET },
+				]),
 			],
 		},
 	},
-	"-white": {
+	category: {
 		zh: {
-			title: "白名单直连优先架构 (Whitelist)",
-			desc: "国内流量与未定义流量全部直连，仅匹配明确规定的海外规则时走代理。",
+			title: "分类：27 个聚合场景组",
+			desc: "按用途归组（AI、流媒体、开发、金融…），每组在客户端独立可选；地区组自动并入锁区规则。",
 			steps: [
+				{ title: "1. 流量入口", items: input },
 				{
-					title: "1. 流量入口 (Input)",
+					title: "2. 规则",
 					items: [
-						{ name: "DNS 规则流量", icon: Network, color: "text-link bg-link/5" },
-						{ name: "全部网络请求", icon: Shuffle, color: "text-violet bg-violet/5" },
+						{ name: "国内 / 私有 / 广告 / BT", icon: HardDrive, color: GREEN, tag: "CORE" },
+						{ name: "AI / 媒体 / 开发 / 社交…", icon: Layers, color: BLUE, tag: "CATEGORY" },
+						{ name: "锁区站点", icon: Tv, color: AMBER, tag: "REGION" },
+						{ name: "其余全部", icon: Globe, color: VIOLET, tag: "FINAL" },
 					],
 				},
-				{
-					title: "2. 分流核心 (Rules)",
-					items: [
-						{
-							name: "广告 / 跟踪域名拦截",
-							tag: "REJECT",
-							icon: Ban,
-							color: "text-danger bg-danger/5",
-						},
-						{
-							name: "明确白名单规则 (国外域名/IP)",
-							tag: "PROXY",
-							icon: Globe,
-							color: "text-magenta bg-magenta/5",
-						},
-						{
-							name: "其余全部未匹配流量 (默认)",
-							tag: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5",
-						},
-					],
-				},
-				{
-					title: "3. 出口策略组 (Outbounds)",
-					items: [
-						{ name: "REJECT", icon: Ban, color: "text-danger bg-danger/5 border-danger/25" },
-						{
-							name: "DIRECT (主默认出口)",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5 border-ink/20",
-						},
-						{
-							name: "🚀 节点选择",
-							icon: Globe,
-							color: "text-violet bg-violet/5 border-violet/25",
-						},
-					],
-				},
+				exits([
+					{ name: "🐟 漏网之鱼", icon: Globe, color: VIOLET },
+					{ name: "27 个场景组", icon: Layers, color: BLUE },
+					{ name: "地区节点组", icon: Radio, color: AMBER },
+				]),
 			],
 		},
 		en: {
-			title: "Whitelist Direct-First Routing",
-			desc: "Domestic and unmatched traffic goes direct. Proxies are only matched for explicit foreign rule-sets.",
+			title: "Category — 27 aggregated groups",
+			desc: "Grouped by purpose (AI, media, dev, finance…), each selectable in the client; regional groups feed the locked-site rules.",
 			steps: [
+				{ title: "1. Input", items: input },
 				{
-					title: "1. Input Traffic",
+					title: "2. Rules",
 					items: [
-						{ name: "DNS Rules", icon: Network, color: "text-link bg-link/5" },
-						{ name: "Network Requests", icon: Shuffle, color: "text-violet bg-violet/5" },
+						{ name: "CN / private / ads / BT", icon: HardDrive, color: GREEN, tag: "CORE" },
+						{ name: "AI / media / dev / social…", icon: Layers, color: BLUE, tag: "CATEGORY" },
+						{ name: "Region-locked sites", icon: Tv, color: AMBER, tag: "REGION" },
+						{ name: "Everything else", icon: Globe, color: VIOLET, tag: "FINAL" },
 					],
 				},
-				{
-					title: "2. Matching Rules",
-					items: [
-						{
-							name: "Ads & Tracking domains",
-							tag: "REJECT",
-							icon: Ban,
-							color: "text-danger bg-danger/5",
-						},
-						{
-							name: "Explicit Whitelist (Foreign domains)",
-							tag: "PROXY",
-							icon: Globe,
-							color: "text-magenta bg-magenta/5",
-						},
-						{
-							name: "All other unmatched traffic (Default)",
-							tag: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5",
-						},
-					],
-				},
-				{
-					title: "3. Outbounds",
-					items: [
-						{ name: "REJECT", icon: Ban, color: "text-danger bg-danger/5 border-danger/25" },
-						{
-							name: "DIRECT (主默认出口)",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5 border-ink/20",
-						},
-						{
-							name: "🚀 节点选择",
-							icon: Globe,
-							color: "text-violet bg-violet/5 border-violet/25",
-						},
-					],
-				},
+				exits([
+					{ name: "🐟 Catch-all", icon: Globe, color: VIOLET },
+					{ name: "27 scenario groups", icon: Layers, color: BLUE },
+					{ name: "Regional groups", icon: Radio, color: AMBER },
+				]),
 			],
 		},
 	},
-	"-black": {
+	granular: {
 		zh: {
-			title: "黑名单代理优先架构 (Blacklist)",
-			desc: "除明确规定的大陆/私有流量直连外，其余所有国外及未定义流量全部默认走代理。",
+			title: "逐项：每个服务一个组",
+			desc: "在分类的基础上继续拆分（OpenAI、Netflix、GitHub…），适合给单个服务钉死出口。",
 			steps: [
+				{ title: "1. 流量入口", items: input },
 				{
-					title: "1. 流量入口 (Input)",
+					title: "2. 规则",
 					items: [
-						{ name: "DNS 规则流量", icon: Network, color: "text-link bg-link/5" },
-						{ name: "全部网络请求", icon: Shuffle, color: "text-violet bg-violet/5" },
+						{ name: "国内 / 私有 / 广告 / BT", icon: HardDrive, color: GREEN, tag: "CORE" },
+						{ name: "逐服务规则集", icon: Code, color: BLUE, tag: "SERVICE" },
+						{ name: "锁区站点", icon: Tv, color: AMBER, tag: "REGION" },
+						{ name: "其余全部", icon: Globe, color: VIOLET, tag: "FINAL" },
 					],
 				},
-				{
-					title: "2. 分流核心 (Rules)",
-					items: [
-						{
-							name: "广告 / 跟踪域名拦截",
-							tag: "REJECT",
-							icon: Ban,
-							color: "text-danger bg-danger/5",
-						},
-						{
-							name: "国内流量 / 局域网 / CN 规则",
-							tag: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5",
-						},
-						{
-							name: "其余全部未匹配流量 (默认)",
-							tag: "PROXY",
-							icon: Globe,
-							color: "text-magenta bg-magenta/5",
-						},
-					],
-				},
-				{
-					title: "3. 出口策略组 (Outbounds)",
-					items: [
-						{ name: "REJECT", icon: Ban, color: "text-danger bg-danger/5 border-danger/25" },
-						{
-							name: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5 border-ink/20",
-						},
-						{
-							name: "🚀 节点选择 (主默认出口)",
-							icon: Globe,
-							color: "text-violet bg-violet/5 border-violet/25",
-						},
-					],
-				},
+				exits([
+					{ name: "OpenAI / Netflix / GitHub…", icon: Sparkles, color: BLUE },
+					{ name: "🐟 漏网之鱼", icon: Globe, color: VIOLET },
+					{ name: "地区节点组", icon: Radio, color: AMBER },
+				]),
 			],
 		},
 		en: {
-			title: "Blacklist Proxy-First Routing",
-			desc: "All traffic goes through proxies by default unless explicitly matched to domestic/private rules.",
+			title: "Granular — one group per service",
+			desc: "Splits every category into services (OpenAI, Netflix, GitHub…) so you can pin a specific node per service.",
 			steps: [
+				{ title: "1. Input", items: input },
 				{
-					title: "1. Input Traffic",
+					title: "2. Rules",
 					items: [
-						{ name: "DNS Rules", icon: Network, color: "text-link bg-link/5" },
-						{ name: "Network Requests", icon: Shuffle, color: "text-violet bg-violet/5" },
+						{ name: "CN / private / ads / BT", icon: HardDrive, color: GREEN, tag: "CORE" },
+						{ name: "Per-service rule sets", icon: Code, color: BLUE, tag: "SERVICE" },
+						{ name: "Region-locked sites", icon: Tv, color: AMBER, tag: "REGION" },
+						{ name: "Everything else", icon: Globe, color: VIOLET, tag: "FINAL" },
 					],
 				},
-				{
-					title: "2. Matching Rules",
-					items: [
-						{
-							name: "Ads & Tracking domains",
-							tag: "REJECT",
-							icon: Ban,
-							color: "text-danger bg-danger/5",
-						},
-						{
-							name: "China Traffic / LAN / CN Rules",
-							tag: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5",
-						},
-						{
-							name: "All other unmatched traffic (Default)",
-							tag: "PROXY",
-							icon: Globe,
-							color: "text-magenta bg-magenta/5",
-						},
-					],
-				},
-				{
-					title: "3. Outbounds",
-					items: [
-						{ name: "REJECT", icon: Ban, color: "text-danger bg-danger/5 border-danger/25" },
-						{
-							name: "DIRECT",
-							icon: HardDrive,
-							color: "text-ink bg-ink/5 border-ink/20",
-						},
-						{
-							name: "🚀 Proxy Select (Main Outbound)",
-							icon: Globe,
-							color: "text-violet bg-violet/5 border-violet/25",
-						},
-					],
-				},
-			],
-		},
-	},
-	"": {
-		zh: {
-			title: "全场景微操分流架构 (Full Scenario)",
-			desc: "针对极其精细的特定网络场景（如开发、学术、AI、Emby、油管）进行各自独立的策略组配置。",
-			steps: [
-				{
-					title: "1. 流量入口 (Input)",
-					items: [
-						{ name: "DNS 解析流量", icon: Network, color: "text-link bg-link/5" },
-						{
-							name: "网络数据流 (TCP/UDP)",
-							icon: Shuffle,
-							color: "text-violet bg-violet/5",
-						},
-					],
-				},
-				{
-					title: "2. 分流核心 (Rules)",
-					items: [
-						{
-							name: "AI 人工智能规则 (ChatGPT)",
-							tag: "AI",
-							icon: Bot,
-							color: "text-magenta bg-magenta/5",
-						},
-						{
-							name: "锁区服务规则 (DMM / 动画疯)",
-							tag: "REGIONAL",
-							icon: Globe,
-							color: "text-warn bg-warn/5",
-						},
-						{
-							name: "油管视频规则 (YouTube)",
-							tag: "YOUTUBE",
-							icon: Tv,
-							color: "text-danger bg-danger/5",
-						},
-						{
-							name: "EMBY 媒体规则 (Emby)",
-							tag: "EMBY",
-							icon: Tv,
-							color: "text-warn bg-warn/5",
-						},
-						{
-							name: "开发工具规则 (GitHub)",
-							tag: "DEV",
-							icon: Code,
-							color: "text-link bg-link/5",
-						},
-						{
-							name: "全球手动 (剩余非CN流量)",
-							tag: "GLOBAL",
-							icon: Globe,
-							color: "text-violet bg-violet/5",
-						},
-					],
-				},
-				{
-					title: "3. 出口策略组 (Outbounds)",
-					items: [
-						{
-							name: "💬 AI 服务 (默认: 节点选择)",
-							icon: Bot,
-							color: "text-magenta bg-magenta/5 border-magenta/25",
-						},
-						{
-							name: "🇯🇵 日本服务 (默认: 日本节点)",
-							icon: Globe,
-							color: "text-magenta bg-magenta/5 border-magenta/25",
-						},
-						{
-							name: "🇹🇼 台湾服务 (默认: 台湾节点)",
-							icon: Globe,
-							color: "text-ink bg-ink/5 border-ink/20",
-						},
-						{
-							name: "📹 油管视频 (默认: 节点选择)",
-							icon: Tv,
-							color: "text-danger bg-danger/5 border-danger/25",
-						},
-						{
-							name: "🎥 EMBY 专线 (默认: 节点选择)",
-							icon: Tv,
-							color: "text-warn bg-warn/5 border-warn/30",
-						},
-						{
-							name: "🐱 开发工具 (默认: 节点选择)",
-							icon: Code,
-							color: "text-link bg-link/5 border-link/25",
-						},
-						{
-							name: "🚀 节点选择 (主出向组)",
-							icon: Globe,
-							color: "text-violet bg-violet/5 border-violet/25",
-						},
-					],
-				},
-			],
-		},
-		en: {
-			title: "Full Scenario Granular Routing",
-			desc: "Routes specific domains to independent scenario outbounds for fine-grained traffic control.",
-			steps: [
-				{
-					title: "1. Input Traffic",
-					items: [
-						{ name: "DNS Resolve Traffic", icon: Network, color: "text-link bg-link/5" },
-						{
-							name: "Data Stream (TCP/UDP)",
-							icon: Shuffle,
-							color: "text-violet bg-violet/5",
-						},
-					],
-				},
-				{
-					title: "2. Matching Rules",
-					items: [
-						{
-							name: "AI Services (ChatGPT/Gemini)",
-							tag: "AI",
-							icon: Bot,
-							color: "text-magenta bg-magenta/5",
-						},
-						{
-							name: "Geo-Locked Rules (DMM/Bahamut)",
-							tag: "REGIONAL",
-							icon: Globe,
-							color: "text-warn bg-warn/5",
-						},
-						{
-							name: "YouTube Stream Rules",
-							tag: "YOUTUBE",
-							icon: Tv,
-							color: "text-danger bg-danger/5",
-						},
-						{
-							name: "EMBY Media Rules",
-							tag: "EMBY",
-							icon: Tv,
-							color: "text-warn bg-warn/5",
-						},
-						{
-							name: "Dev Tools (GitHub/Docker)",
-							tag: "DEV",
-							icon: Code,
-							color: "text-link bg-link/5",
-						},
-						{
-							name: "Other Global Traffic",
-							tag: "GLOBAL",
-							icon: Globe,
-							color: "text-violet bg-violet/5",
-						},
-					],
-				},
-				{
-					title: "3. Outbounds",
-					items: [
-						{
-							name: "💬 AI Services (Default: Proxy)",
-							icon: Bot,
-							color: "text-magenta bg-magenta/5 border-magenta/25",
-						},
-						{
-							name: "🇯🇵 Japan Services (Default: JP Node)",
-							icon: Globe,
-							color: "text-magenta bg-magenta/5 border-magenta/25",
-						},
-						{
-							name: "🇹🇼 Taiwan Services (Default: TW Node)",
-							icon: Globe,
-							color: "text-ink bg-ink/5 border-ink/20",
-						},
-						{
-							name: "📹 YouTube (Default: Proxy)",
-							icon: Tv,
-							color: "text-danger bg-danger/5 border-danger/25",
-						},
-						{
-							name: "🎥 EMBY Services (Default: Proxy)",
-							icon: Tv,
-							color: "text-warn bg-warn/5 border-warn/30",
-						},
-						{
-							name: "🐱 Developer Tools (Default: Proxy)",
-							icon: Code,
-							color: "text-link bg-link/5 border-link/25",
-						},
-						{
-							name: "🚀 Proxy Select (Main Outbound)",
-							icon: Globe,
-							color: "text-violet bg-violet/5 border-violet/25",
-						},
-					],
-				},
+				exits([
+					{ name: "OpenAI / Netflix / GitHub…", icon: Gem, color: BLUE },
+					{ name: "🐟 Catch-all", icon: Cloud, color: VIOLET },
+					{ name: "Regional groups", icon: Zap, color: AMBER },
+				]),
 			],
 		},
 	},

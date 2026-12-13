@@ -15,7 +15,7 @@
 - **Web UI & API 一体化** — TanStack Start SSR 前端 + Hono API，统一由 `src/server.ts` 入口分发。
 - **120FPS 视觉特效** — 3D 卡片悬浮与聚光灯特效通过原生 CSS 变量直控 DOM，摆脱 React 重绘开销。
 - **短链服务** — 基于 Cloudflare KV 的短链 API，支持自定义固定短链（管理员鉴权）、访问密钥、TTL 过期；短链目标内核无关——访问时可通过 `type` / `mode` 查询参数覆盖，一个短链服务所有内核客户端。
-- **18 种协议** — vless、vmess、ss、trojan、wireguard、hysteria2、tuic、tailscale、anytls、socks、http、snell、juicity、naive、masque、mieru、trusttunnel、shadowtls。
+- **19 种协议** — vless、vmess、ss、trojan、wireguard、hysteria2、tuic、tailscale、anytls、socks、http、snell、juicity、naive、masque、mieru、trusttunnel、shadowtls、easytier。
 
 ## 🚀 快速开始
 
@@ -34,17 +34,16 @@
 | 参数        | 必填     | 说明                                                                  |
 | ----------- | -------- | --------------------------------------------------------------------- |
 | `type`      | 否       | 配置格式：`mihomo`、`stash`、`sing-box`。未传时根据客户端 UA 自动判断 |
-| `mode`      | 否       | 分流模式：`full`、`dual`、`white`、`black`（默认 `full`）             |
-| `rules`     | 否       | 规则粒度：`category`（分类聚合，默认）、`granular`（精细拆分）        |
+| `mode`      | 否       | 分流形状：`solo`、`category`（有订阅时默认）、`granular`              |
 | `secret`    | 否       | 控制面板/API 访问密码（默认 `edge-default`）                          |
-| `proxies`   | 否       | 自建节点 URI（每行一个，支持 18 种协议）                              |
+| `proxies`   | 否       | 自建节点 URI（每行一个，支持 19 种协议）                              |
 | `gh_proxy`  | 否       | GitHub 规则源加速前缀（例如 `https://mirror.ghproxy.com/`）           |
 | `[SubName]` | 至少一个 | 机场订阅，例如 `Airport1=https://sub.url`                             |
 
 **示例：**
 
 ```text
-https://your-edge.workers.dev/?type=mihomo&mode=dual&rules=granular&secret=xxx&MySub=https://机场链接
+https://your-edge.workers.dev/?type=mihomo&mode=category&secret=xxx&MySub=https://机场链接
 ```
 
 省略 `type` 时会根据 `User-Agent` 忽略大小写自动识别：
@@ -54,16 +53,17 @@ https://your-edge.workers.dev/?type=mihomo&mode=dual&rules=granular&secret=xxx&M
 - 包含 `sing-box` 或 `singbox` → sing-box
 - 无法识别 → 默认 Mihomo
 
-旧格式（例如 `type=mihomo-dual`）仍然兼容。
+`type` 与 `mode` 是两个独立参数，没有组合写法。
 
 ## 📊 配置模式对比
 
-| 模式    | 路由逻辑           | 适用场景                                                     |
-| ------- | ------------------ | ------------------------------------------------------------ |
-| `full`  | 精细化分流         | 全量 20+ 规则组，覆盖 AI / 媒体 / 开发 / 金融等细分领域      |
-| `dual`  | 双模分流（推荐）   | 全量规则，国外场景合并为统一"节点选择"，BT/PT 强制直连防封号 |
-| `white` | 白名单（直连优先） | 仅代理明确定义的国外规则，其余兜底 `DIRECT`，适合省流        |
-| `black` | 黑名单（代理优先） | 仅直连明确定义的国内规则，其余兜底代理，追求极致代理覆盖     |
+| 模式       | 路由逻辑                                           | 适用场景                     |
+| ---------- | -------------------------------------------------- | ---------------------------- |
+| `solo`     | 不生成场景组：国内/BT 直连，广告拒绝，其余全部代理 | 自建两三个节点、想要极简配置 |
+| `category` | 27 个分类聚合策略组（AI / 媒体 / 开发 / 金融…）    | 日常使用（有订阅时默认）     |
+| `granular` | 逐服务策略组（OpenAI、Netflix、GitHub、Spotify…）  | 需要给单个服务钉死出口       |
+
+没有订阅且未指定 `mode` 时生成 `solo`：两三个自建节点铺分类路由只会得到一堆空组。
 
 ### 支持内核
 
@@ -84,8 +84,8 @@ https://your-edge.workers.dev/?type=mihomo&mode=dual&rules=granular&secret=xxx&M
 │   │       ├── rules/            # 规则注册中心（分类、规则集、路由规则、模式操作）
 │   │       ├── mihomo/           # Mihomo/Stash 配置构建器
 │   │       ├── sing-box/         # sing-box 配置构建器（v1.14+）
-│   │       ├── proxy-protocol-parsers.ts   # 18 种协议 URI 解析器
-│   │       ├── proxy-builder.ts            # 18 种协议 URI 构建器（反向）
+│   │       ├── proxy-protocol-parsers.ts   # 19 种协议 URI 解析器
+│   │       ├── proxy-builder.ts            # 19 种协议 URI 构建器（反向）
 │   │       ├── proxy-node.ts               # 节点规范化（snake_case → kebab-case）
 │   │       ├── protocol-registry.ts        # 协议 × 内核支持矩阵
 │   │       ├── kernel-field-tables.ts      # Mihomo/Stash 字段重写规则

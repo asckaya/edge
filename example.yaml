@@ -3,12 +3,12 @@
 # 用途：scripts/ 下的 CLI 工具读取此文件生成订阅转换 URL / 本地配置
 #
 # 使用方法：
-#   pnpm gen                                  # 生成 URL（默认 mihomo / full）
-#   pnpm gen --type mihomo --mode dual         # Mihomo 双模（推荐）
+#   pnpm gen                                  # 生成 URL（默认 mihomo / category）
+#   pnpm gen --type mihomo --mode solo         # 极简：只用自建节点
+#   pnpm gen --type mihomo --mode granular     # 逐服务策略组
 #   pnpm gen --type stash                      # Stash iOS
-#   pnpm gen --type stash --mode black         # Stash 黑名单
 #   pnpm gen --type sing-box                   # sing-box v1.14+ JSON
-#   pnpm local --type mihomo --mode dual       # 本地直接生成配置文件
+#   pnpm local --type mihomo --mode category   # 本地直接生成配置文件
 #   pnpm short --slug mylink --target <url>    # 创建短链
 # ============================================================
 
@@ -54,10 +54,13 @@ provider:
 # 支持 18 种协议：vless / vmess / ss / trojan / wireguard / hysteria2 /
 #   tuic / tailscale / anytls / socks / http / snell /
 #   juicity / naive / masque / mieru / trusttunnel / shadowtls
+#
+# 地区识别：按节点名匹配地区分组，"[JP] Tokyo-Hy2"、"SG-01"、"香港" 都能命中。
+#   美国写法为 LAX / US / 美国（LA 不是别名）。命不中的节点不进地区分组。
 # ============================================================
 proxy:
-  # --- Hysteria2 示例 ---
-  - name: "My-Hy2"
+  # --- Hysteria2 示例（名字含 JP，用于 DMM 等锁区站点分流）---
+  - name: "[JP] My-Hy2"
     type: hysteria2
     server: your-server.example.com
     port: 443
@@ -124,8 +127,7 @@ proxy:
 # ============================================================
 # 分流模式对比（mode 参数，适用于所有内核）
 #
-# full:  精细化分流（20+ 策略组，覆盖 AI/媒体/开发/金融等）
-# dual:  双模分流（推荐，全量规则但合并国外场景为统一"节点选择"，BT/PT 强制直连）
-# white: 白名单（直连优先，仅代理已定义国外规则，其余兜底 DIRECT）
-# black: 黑名单（代理优先，仅直连已定义国内规则，其余兜底代理）
+# solo:     极简（不生成场景组：国内/BT 直连、广告拒绝、其余全走 🚀 节点选择）
+# category: 分类聚合（27 个策略组，默认；有订阅时自动选用）
+# granular: 逐服务（在 category 基础上展开为 OpenAI/Netflix/GitHub… 独立组）
 # ============================================================

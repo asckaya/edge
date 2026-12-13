@@ -1,18 +1,17 @@
 import YAML from "yaml";
 import { configMihomoFooter } from "../../../templates/mihomo/footer";
 import { configMihomoHeader } from "../../../templates/mihomo/header";
-import { GEODATA_URLS, GEODATA_URLS_LITE } from "../../../templates/shared/geox";
 import { configStashFooter } from "../../../templates/stash/footer";
 import { configStashHeader } from "../../../templates/stash/header";
-import { configModeFlags } from "../config-target";
+import { buildRegionIndex } from "../region-index";
 import {
 	getReferencedRuleSetDefinitions,
 	resolveFinalOutbound,
 	resolveRouteRules,
 	routeTailscaleTraffic,
 } from "../rules-registry";
-import { HEALTH_CHECK_URL } from "../shared-constants";
-import { COMMON_PROXY_FILTER, renderMihomoGroups } from "./group-builder";
+import { HEALTH_CHECK_URL, REGION_GROUPS } from "../shared-constants";
+import { COMMON_PROXY_FILTER, formatYamlList, renderMihomoGroups } from "./group-builder";
 import { renderMihomoRuleProviders, renderMihomoRules } from "./rules-builder";
 import { toStashOutbound } from "./stash-outbounds";
 import type { BuildMihomoOptions } from "./types";
@@ -27,9 +26,7 @@ export function buildMihomoConfig(options: BuildMihomoOptions): string {
 		ghProxy,
 		isStash,
 		mode,
-		rules: rulesMode,
 	} = options;
-	const { isWhite, isBlack, isDual } = configModeFlags(mode);
 
 	// Extract Tailscale proxy names early
 	const tailscaleProxyNames = customProxyNodes
@@ -49,6 +46,16 @@ export function buildMihomoConfig(options: BuildMihomoOptions): string {
 	const providerNames = subscriptions.map((sub) => sub.name);
 	const autoGroupNames = isSingleSub ? [] : subscriptions.map((sub) => `⚡ ${sub.name} 自动选择`);
 
+	// Only regions that can actually be filled are emitted, so every region
+	// group (and every rule pointing at one) resolves to at least one node.
+	const regionMembers = buildRegionIndex(filteredCustomProxyNames);
+	const hasProviders = subscriptions.length > 0;
+	const availableRegionTags = new Set<string>(
+		REGION_GROUPS.filter(
+			(region) => hasProviders || (regionMembers.get(region.tag)?.length ?? 0) > 0,
+		).map((region) => region.tag),
+	);
+
 	const proxyProvidersSection =
 		subscriptions.length === 0
 			? "proxy-providers:\n"
@@ -56,19 +63,27 @@ export function buildMihomoConfig(options: BuildMihomoOptions): string {
 				subscriptions
 					.map((sub) => {
 						const safeName = sub.name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-						return `  ${sub.name}:
-    type: http
-    url: "${sub.url}"
-    path: ./providers/${safeName}.yaml
+						const health = isStash
+							? `    benchmark-url: "${HEALTH_CHECK_URL}"
+    benchmark-timeout: 5000`
+							: `    type: http
     interval: 3600
     health-check:
       enable: true
       url: "${HEALTH_CHECK_URL}"
       interval: 300
-      lazy: true
-    header:
+      lazy: true`;
+						const header = isStash
+							? `    headers:
+      User-Agent: "${userAgent}"`
+							: `    header:
       User-Agent:
         - "${userAgent}"`;
+						return `  ${sub.name}:
+    url: "${sub.url}"
+    path: ./providers/${safeName}.yaml
+${health}
+${header}`;
 					})
 					.join("\n") +
 				"\n";
@@ -80,11 +95,11 @@ export function buildMihomoConfig(options: BuildMihomoOptions): string {
 					const autoGroupName = `⚡ ${sub.name} 自动选择`;
 					return `  - name: ${sub.name}
     type: select
-    use: [${sub.name}]
+    use: ${formatYamlList([sub.name])}
     filter: "${COMMON_PROXY_FILTER}"
   - name: ${autoGroupName}
     type: url-test
-    use: [${sub.name}]
+    use: ${formatYamlList([sub.name])}
     url: ${HEALTH_CHECK_URL}
     interval: 300
     lazy: false
@@ -92,19 +107,15 @@ export function buildMihomoConfig(options: BuildMihomoOptions): string {
 				})
 				.join("\n")}\n`;
 
-	const selfHostedPlaceholder = filteredCustomProxyNames.length > 0 ? "Self-Hosted" : "";
-	const tailscalePlaceholder = tailscaleProxyNames.length > 0 ? "Tailscale" : "";
+	const selfHostedGroup = filteredCustomProxyNames.length > 0 && hasProviders;
+	const tailscaleGroup = tailscaleProxyNames.length > 0;
 
-	const useMinimalTemplates = isWhite || isBlack || isDual;
-	const selectedGeoUrls = isWhite || isBlack ? GEODATA_URLS_LITE : GEODATA_URLS;
-	const tplHeader = (isStash ? configStashHeader : configMihomoHeader)
-		.replace(/{{SECRET}}/g, secret)
-		.replace(/{{GEOIP_URL}}/g, selectedGeoUrls.geoip)
-		.replace(/{{GEOSITE_URL}}/g, selectedGeoUrls.geosite)
-		.replace(/{{MMDB_URL}}/g, selectedGeoUrls.mmdb)
-		.replace(/{{ASN_URL}}/g, selectedGeoUrls.asn);
+	const tplHeader = (isStash ? configStashHeader : configMihomoHeader).replace(
+		/{{SECRET}}/g,
+		secret,
+	);
 
-	let activeRules = resolveRouteRules({ isWhite, isBlack, isDual, rules: rulesMode });
+	const activeRules = resolveRouteRules(mode, availableRegionTags);
 	const activeDefinitions = getReferencedRuleSetDefinitions(activeRules);
 
 	const tailscaleDnsPolicy =
@@ -118,14 +129,16 @@ export function buildMihomoConfig(options: BuildMihomoOptions): string {
 	// 1. Prepare airport and self-hosted groups
 	let airportAndSelfHostedYaml = "";
 
-	// Add Self-Hosted group first in this sub-section
-	if (filteredCustomProxyNames.length > 0) {
-		airportAndSelfHostedYaml += `  - name: Self-Hosted\n    type: select\n    proxies: [${filteredCustomProxyNames.join(", ")}]\n`;
+	// Add Self-Hosted group first in this sub-section. It only exists when the
+	// nodes come from more than one source: with self-hosted nodes as the only
+	// source the group is a pointless hop, so they sit directly in the selector.
+	if (selfHostedGroup) {
+		airportAndSelfHostedYaml += `  - name: Self-Hosted\n    type: select\n    proxies: ${formatYamlList(filteredCustomProxyNames)}\n`;
 	}
 
 	// Add Tailscale group next in this sub-section
 	if (tailscaleProxyNames.length > 0) {
-		airportAndSelfHostedYaml += `  - name: Tailscale\n    type: select\n    proxies: [${tailscaleProxyNames.join(", ")}]\n`;
+		airportAndSelfHostedYaml += `  - name: Tailscale\n    type: select\n    proxies: ${formatYamlList(tailscaleProxyNames)}\n`;
 	}
 
 	// Add subscription groups
@@ -136,24 +149,25 @@ export function buildMihomoConfig(options: BuildMihomoOptions): string {
 	// 2. Generate all groups in the requested order
 	const proxyGroupsSection = renderMihomoGroups(
 		{
+			mode,
 			providerNames,
 			autoGroupNames,
-			selfHostedGroup: selfHostedPlaceholder,
-			tailscaleGroup: tailscalePlaceholder,
+			selfHostedNames: filteredCustomProxyNames,
+			regionMembers,
+			tailscaleGroup: tailscaleGroup ? "Tailscale" : undefined,
 			isStash,
 			isSingleSub,
 		},
 		airportAndSelfHostedYaml,
-		useMinimalTemplates,
-		rulesMode,
 	);
 
-	if (tailscaleProxyNames.length > 0) {
-		activeRules = routeTailscaleTraffic(activeRules, tailscaleProxyNames[0] as string, true);
-	}
+	const rules =
+		tailscaleProxyNames.length > 0
+			? routeTailscaleTraffic(activeRules, tailscaleProxyNames[0] as string, true)
+			: activeRules;
 
-	const finalMatch = resolveFinalOutbound({ isWhite, isBlack, isDual }, "mihomo");
-	const tplRules = renderMihomoRules(activeRules, activeDefinitions, finalMatch);
+	const finalMatch = resolveFinalOutbound(mode, "mihomo");
+	const tplRules = renderMihomoRules(rules, activeDefinitions, finalMatch);
 
 	let finalCustomProxies = customProxies;
 	if (isStash && customProxyNodes.length > 0) {

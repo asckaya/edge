@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import YAML from "yaml";
 import { buildProxyUri } from "../../core/src/utils/proxy-builder";
+import type { ProxyNode } from "../../core/src/types";
 import { parseProxyLine, parseProxyUri } from "../../core/src/utils/proxy-parser";
 
 describe("parseProxyUri", () => {
@@ -396,7 +397,7 @@ describe("parseProxyUri", () => {
 			mode: "unshaped",
 		});
 
-		// mihomo strips sing-box-only fields (userkey/mode not in mihomo snell doc).
+		// mihomo keeps `userkey` (Snell v6 outbound, v1.19.35+) and drops `mode`.
 		const yamlString = parseProxyUri(uri);
 		const parsed = YAML.parse(yamlString);
 		expect(parsed.proxies[0]).toMatchObject({
@@ -404,9 +405,30 @@ describe("parseProxyUri", () => {
 			type: "snell",
 			psk: "psk-secret",
 			version: 6,
+			userkey: "ukey123",
 		});
-		expect(parsed.proxies[0].userkey).toBeUndefined();
 		expect(parsed.proxies[0].mode).toBeUndefined();
+	});
+
+	test("parses easytier mesh node and round-trips", () => {
+		const uri =
+			"easytier://easytier?network-name=example&network-secret=sec&hostname=mihomo&ipv4=10.144.0.1%2F24&peers=tcp%3A%2F%2F192.0.2.10%3A11010%2Cudp%3A%2F%2F192.0.2.11%3A11010&mtu=1380&udp=true&disable-p2p=true#EasyTier";
+		const { node } = parseProxyLine(uri);
+		expect(node).toMatchObject({
+			name: "EasyTier",
+			type: "easytier",
+			"network-name": "example",
+			"network-secret": "sec",
+			hostname: "mihomo",
+			ipv4: "10.144.0.1/24",
+			peers: ["tcp://192.0.2.10:11010", "udp://192.0.2.11:11010"],
+			mtu: 1380,
+			udp: true,
+			"disable-p2p": true,
+		});
+
+		const rebuilt = parseProxyLine(buildProxyUri(node as ProxyNode)[0] ?? "");
+		expect(rebuilt.node).toMatchObject({ type: "easytier", "network-name": "example" });
 	});
 
 	test("parses juicity protocol", () => {

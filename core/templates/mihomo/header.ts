@@ -4,17 +4,19 @@ import {
 	MIXED_PORT,
 	TUN_EXCLUDE_ADDRESSES,
 } from "../../src/utils/shared-constants";
-import { GEODATA_URLS_YAML } from "../shared/geox";
 
 export const configMihomoHeader = `tun:
   enable: false
-  stack: system
+  stack: mips
   auto-route: true
   auto-redirect: true
   auto-detect-interface: true
-  endpoint-independent-nat: true
   strict-route: true
-  inet4-route-address-exclude:
+  mtu: 9000
+  gso: true
+  gso-max-size: 65536
+  udp-timeout: 300
+  route-exclude-address:
 ${TUN_EXCLUDE_ADDRESSES.map((addr) => `    - ${addr}`).join("\n")}
   dns-hijack:
     - any:53
@@ -30,8 +32,6 @@ mixed-port: ${MIXED_PORT}
 allow-lan: true
 unified-delay: true
 tcp-concurrent: true
-geodata-mode: true
-
 
 external-controller: 0.0.0.0:${CLASH_API_PORT}
 external-controller-cors:
@@ -41,6 +41,4 @@ external-controller-cors:
 secret: "{{SECRET}}"
 external-ui: ./ui
 external-ui-url: "${EXTERNAL_UI_URL}"
-
-${GEODATA_URLS_YAML}
 `;

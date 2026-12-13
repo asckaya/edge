@@ -1,8 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-	inferConfigTypeFromUserAgent,
-	normalizeConfigTarget,
-} from "../../core/src/utils/config-target";
+import { inferConfigTypeFromUserAgent, resolveMode } from "../../core/src/utils/config-target";
 
 describe("config target resolution", () => {
 	test.each([
@@ -16,24 +13,15 @@ describe("config target resolution", () => {
 		expect(inferConfigTypeFromUserAgent(userAgent)).toBe(expected);
 	});
 
-	test("splits legacy combined type into type and mode", () => {
-		expect(normalizeConfigTarget("sing-box-dual", undefined, "")).toEqual({
-			type: "sing-box",
-			mode: "dual",
-		});
+	test("an explicit mode always wins", () => {
+		expect(resolveMode("granular", 0)).toBe("granular");
+		expect(resolveMode("category", 0)).toBe("category");
+		expect(resolveMode("solo", 3)).toBe("solo");
 	});
 
-	test("uses explicit mode over a legacy type suffix", () => {
-		expect(normalizeConfigTarget("mihomo-dual", "white", "")).toEqual({
-			type: "mihomo",
-			mode: "white",
-		});
-	});
-
-	test("uses explicit type over User-Agent detection", () => {
-		expect(normalizeConfigTarget("stash", "black", "sing-box/1.13")).toEqual({
-			type: "stash",
-			mode: "black",
-		});
+	test("the default mode follows the source count", () => {
+		expect(resolveMode(undefined, 0)).toBe("solo");
+		expect(resolveMode(undefined, 1)).toBe("category");
+		expect(resolveMode(undefined, 4)).toBe("category");
 	});
 });

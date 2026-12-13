@@ -79,7 +79,7 @@ describe("toMihomoOutbound", () => {
 		expect(out?.["reality-opts"]).toEqual({ "public-key": "pk", "short-id": "sid" });
 	});
 
-	test("snell: strips sing-box-only fields (userkey/mode/server-cert-fingerprint)", () => {
+	test("snell: keeps v6 userkey, drops mode/TLS fields", () => {
 		const node = makeNode({
 			type: "snell",
 			name: "SN",
@@ -95,8 +95,8 @@ describe("toMihomoOutbound", () => {
 		expect(out).not.toBeNull();
 		expect(out?.psk).toBe("psk-val");
 		expect(out?.["obfs-opts"]).toEqual({ mode: "http", host: "bing.com" });
-		// sing-box snell v6 fields — not in mihomo snell doc.
-		expect(out?.userkey).toBeUndefined();
+		// Snell v6 outbound (mihomo v1.19.35) accepts `userkey`; `mode` is sing-box only.
+		expect(out?.userkey).toBe("ukey");
 		expect(out?.mode).toBeUndefined();
 		// snell has no TLS layer in mihomo.
 		expect(out?.["server-cert-fingerprint"]).toBeUndefined();

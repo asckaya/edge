@@ -1,6 +1,6 @@
-import YAML from "yaml";
 import { toMihomoOutbound } from "./mihomo/outbounds";
 import { coerceProxyNode, type LooseProxyNode } from "./proxy-node";
+import { emitYamlList } from "./yaml-emit";
 
 import { PROTOCOL_PARSERS } from "./proxy-protocol-parsers";
 
@@ -85,15 +85,8 @@ export function renderProxyYaml({ nodes, rawLines }: ParsedProxyText): string {
 	const rewritten = nodes
 		.map(toMihomoOutbound)
 		.filter((n): n is Record<string, unknown> => n !== null);
-	const serializedNodes =
-		rewritten.length > 0
-			? YAML.stringify(rewritten)
-					.split("\n")
-					.map((line) => (line ? `  ${line}` : line))
-					.join("\n")
-			: "";
-	const serializedRawLines = rawLines.length > 0 ? `\n${rawLines.join("\n")}\n` : "";
-	return `proxies:\n${serializedNodes}${serializedRawLines}`;
+	const body = rewritten.length > 0 ? emitYamlList("proxies", rewritten) : "proxies:\n";
+	return rawLines.length > 0 ? `${body}${rawLines.join("\n")}\n` : body;
 }
 
 export function parseProxyUri(uri: string): string {

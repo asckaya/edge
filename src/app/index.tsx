@@ -25,7 +25,7 @@ import { COMMON_GH_PROXIES, HOME_TRANSLATIONS } from "@/components/home/translat
 import SiteFooter from "@/components/layout/SiteFooter";
 import SiteNav from "@/components/layout/SiteNav";
 import SectionHead from "@/components/layout/SectionHead";
-import { type KernelType, type RoutingMode, useConfigType } from "@/components/home/useConfigType";
+import { useConfigType } from "@/components/home/useConfigType";
 import { usePreferences } from "@/components/home/usePreferences";
 import RoutingFlow from "@/components/RoutingFlow";
 import SubscriptionPanel from "@/components/SubscriptionPanel";
@@ -37,7 +37,7 @@ import {
 	type Subscription,
 	validateProxiesText,
 } from "@/lib/subscriptions";
-import type { ConfigRules } from "../../core/src/types";
+import type { ConfigMode } from "../../core/src/types";
 
 const NodeModal = lazy(() => import("@/components/NodeModal"));
 
@@ -138,7 +138,6 @@ function HomeComponent() {
 	const [subs, setSubs] = useState<Subscription[]>(() => [{ id: 1, name: "", url: "" }]);
 
 	const [secret, setSecret] = useState("edge-default");
-	const [rulesMode, setRulesMode] = useState<ConfigRules>("category");
 
 	// UX Improvement: Default to empty string (direct connection) to not enable mirror by default
 	const [ghProxy, setGhProxy] = useState("");
@@ -146,7 +145,7 @@ function HomeComponent() {
 	// Help popover state
 	const [showHelpPopover, setShowHelpPopover] = useState(false);
 	const { theme, lang, mounted, toggleTheme, toggleLang } = usePreferences();
-	const { configType, selectedKernel, selectedMode, changeKernel, changeMode } = useConfigType();
+	const { kernel, mode, setKernel, setMode } = useConfigType();
 	const subscriptionAnalysis = useMemo(() => analyzeSubscriptions(subs), [subs]);
 	const customNodeCount = useMemo(() => countNonEmptyLines(proxiesText), [proxiesText]);
 	const proxiesValidation = useMemo(
@@ -154,8 +153,8 @@ function HomeComponent() {
 		[proxiesText, lang],
 	);
 	const protocolSupport = useMemo(
-		() => checkProtocolSupport(proxiesText, selectedKernel, lang),
-		[proxiesText, selectedKernel, lang],
+		() => checkProtocolSupport(proxiesText, kernel, lang),
+		[proxiesText, kernel, lang],
 	);
 
 	const handleInjectNode = (uri: string) => {
@@ -165,17 +164,16 @@ function HomeComponent() {
 	const t = HOME_TRANSLATIONS[lang];
 	const zh = lang === "zh";
 
-	const kernels: { id: KernelType; label: string; sub: string }[] = [
+	const kernels: { id: typeof kernel; label: string; sub: string }[] = [
 		{ id: "mihomo", label: "Mihomo", sub: zh ? "Clash Meta" : "Clash Meta" },
 		{ id: "stash", label: "Stash", sub: zh ? "iOS 客户端" : "iOS client" },
 		{ id: "sing-box", label: "sing-box", sub: zh ? "新一代内核" : "next-gen" },
 	];
 
-	const modes: { id: RoutingMode; label: string; sub: string }[] = [
-		{ id: "", label: zh ? "全量" : "Full", sub: zh ? "场景分流" : "20+ scenarios" },
-		{ id: "-dual", label: zh ? "双模" : "Dual", sub: zh ? "推荐" : "recommended" },
-		{ id: "-white", label: zh ? "白名单" : "White", sub: zh ? "国内直连" : "direct first" },
-		{ id: "-black", label: zh ? "黑名单" : "Black", sub: zh ? "代理优先" : "proxy first" },
+	const modes: { id: ConfigMode; label: string; sub: string }[] = [
+		{ id: "solo", label: zh ? "极简" : "Solo", sub: zh ? "一个出口" : "single exit" },
+		{ id: "category", label: zh ? "分类" : "Category", sub: zh ? "27 个场景组" : "27 groups" },
+		{ id: "granular", label: zh ? "逐项" : "Granular", sub: zh ? "每个服务一个组" : "per service" },
 	];
 
 	const tools = [
@@ -238,8 +236,8 @@ function HomeComponent() {
 		},
 		{
 			label: t.activeKernel,
-			value: selectedKernel.toUpperCase(),
-			unit: `mode=${selectedMode ? selectedMode.slice(1) : "full"}`,
+			value: kernel.toUpperCase(),
+			unit: `mode=${mode}`,
 			icon: Terminal,
 		},
 		{
@@ -370,11 +368,9 @@ function HomeComponent() {
 					}
 					aside={
 						<div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-faint">
-							<span className="chip">{selectedKernel}</span>
+							<span className="chip">{kernel}</span>
 							<ChevronRight className="size-3" />
-							<span className="chip">{`mode=${selectedMode ? selectedMode.slice(1) : "full"}`}</span>
-							<ChevronRight className="size-3" />
-							<span className="chip">{`rules=${rulesMode}`}</span>
+							<span className="chip">{`mode=${mode}`}</span>
 						</div>
 					}
 				/>
@@ -464,8 +460,8 @@ function HomeComponent() {
 											key={k.id}
 											label={k.label}
 											sub={k.sub}
-											active={selectedKernel === k.id}
-											onClick={() => changeKernel(k.id)}
+											active={kernel === k.id}
+											onClick={() => setKernel(k.id)}
 										/>
 									))}
 								</div>
@@ -489,14 +485,14 @@ function HomeComponent() {
 									</button>
 								</div>
 
-								<div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+								<div className="grid grid-cols-3 gap-1.5">
 									{modes.map((m) => (
 										<ChoiceTile
-											key={m.id || "full"}
+											key={m.id}
 											label={m.label}
 											sub={m.sub}
-											active={selectedMode === m.id}
-											onClick={() => changeMode(m.id)}
+											active={mode === m.id}
+											onClick={() => setMode(m.id)}
 										/>
 									))}
 								</div>
@@ -522,28 +518,22 @@ function HomeComponent() {
 										<dl className="mt-2.5 max-h-56 space-y-2.5 overflow-y-auto pr-1">
 											{[
 												{
-													term: "full",
+													term: "solo",
 													d: zh
-														? "20+ 场景分组（AI、开发、流媒体…），每个都能在客户端独立选择出向。"
-														: "20+ scenario groups (AI, dev, media…) each individually selectable in your client.",
+														? "不生成任何场景分组：全量走代理，只有锁区站点（DMM、巴哈、BBC 等）按地区节点分流。"
+														: "No scenario groups: everything is proxied; only region-locked sites get a regional node.",
 												},
 												{
-													term: "dual",
+													term: "category",
 													d: zh
-														? "所有海外场景合并进单一「🚀 节点选择」，规则体积与界面最精简。"
-														: 'All foreign scenarios merged into one "🚀 Proxy Select" — smallest ruleset and UI.',
+														? "27 个聚合场景组（AI、开发、流媒体…），每个都能在客户端独立选择出向。"
+														: "27 aggregated scenario groups (AI, dev, media…), each selectable in your client.",
 												},
 												{
-													term: "white",
+													term: "granular",
 													d: zh
-														? "仅命中海外规则的流量走代理，其余默认 DIRECT。"
-														: "Only traffic matching foreign rules is proxied; everything else defaults to DIRECT.",
-												},
-												{
-													term: "black",
-													d: zh
-														? "仅命中国内规则的流量直连，其余默认走代理。"
-														: "Only traffic matching domestic rules goes DIRECT; everything else defaults to proxies.",
+														? "每个服务一个组（OpenAI、Netflix、GitHub…），适合逐服务指定节点。"
+														: "One group per service (OpenAI, Netflix, GitHub…), for per-service node pinning.",
 												},
 											].map((row) => (
 												<div key={row.term} className="flex gap-2.5">
@@ -556,48 +546,6 @@ function HomeComponent() {
 										</dl>
 									</div>
 								)}
-							</div>
-
-							<div>
-								<FieldLabel>{t.ruleGranularity}</FieldLabel>
-								<div className="grid auto-rows-fr grid-cols-2 gap-1.5">
-									{(
-										[
-											{ id: "category", name: t.rulesCategory, desc: t.rulesCategoryDesc },
-											{ id: "granular", name: t.rulesGranular, desc: t.rulesGranularDesc },
-										] as const
-									).map((r) => {
-										const active = rulesMode === r.id;
-										return (
-											<button
-												key={r.id}
-												type="button"
-												onClick={() => setRulesMode(r.id)}
-												className={cn(
-													"flex h-full flex-col gap-1 rounded-sm border p-2.5 text-left transition-colors",
-													active
-														? "border-ink bg-elevated"
-														: "border-hairline bg-canvas hover:border-ink/20",
-												)}
-											>
-												<span className="flex items-center gap-1.5">
-													<span
-														className={cn(
-															"flex size-3 items-center justify-center rounded-full border",
-															active ? "border-ink bg-ink" : "border-hairline",
-														)}
-													>
-														{active && (
-															<span className="size-1 rounded-full bg-on-ink" aria-hidden="true" />
-														)}
-													</span>
-													<span className="text-[11.5px] font-semibold text-ink">{r.name}</span>
-												</span>
-												<span className="text-[10px] leading-snug text-faint">{r.desc}</span>
-											</button>
-										);
-									})}
-								</div>
 							</div>
 
 							<div>
@@ -649,8 +597,8 @@ function HomeComponent() {
 					<ActionBox
 						proxiesText={proxiesText}
 						subs={subs}
-						configType={configType}
-						rules={rulesMode}
+						kernel={kernel}
+						mode={mode}
 						ghProxy={ghProxy}
 						secret={secret}
 						lang={lang}
@@ -671,11 +619,9 @@ function HomeComponent() {
 							? "当前模式下流量如何被判定、匹配与派发。"
 							: "How traffic is judged, matched and dispatched in the active mode."
 					}
-					aside={
-						<span className="chip chip-link">{`mode=${selectedMode ? selectedMode.slice(1) : "full"}`}</span>
-					}
+					aside={<span className="chip chip-link">{`mode=${mode}`}</span>}
 				/>
-				<RoutingFlow mode={selectedMode} lang={lang} />
+				<RoutingFlow mode={mode} lang={lang} />
 			</section>
 
 			{/* ---------------------------------------------------------- tools */}
@@ -739,7 +685,7 @@ function HomeComponent() {
 						onClose={() => setIsModalOpen(false)}
 						onInject={handleInjectNode}
 						lang={lang}
-						kernel={selectedKernel}
+						kernel={kernel}
 					/>
 				</Suspense>
 			)}

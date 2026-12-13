@@ -9,15 +9,10 @@ const cli = cac("gen-url");
 cli
 	.command("", "Generate Worker URL")
 	.option("--type <type>", "Target config type (mihomo, sing-box, stash)", { default: "mihomo" })
-	.option("--mode <mode>", "Routing mode (full, dual, white, black)")
-	.option("--rules <rules>", "Rule granularity (category, granular)", { default: "category" })
+	.option("--mode <mode>", "Routing mode (solo, category, granular)")
 	.option("--gh-proxy <url>", "GitHub proxy URL")
 	.action((options) => {
-		const { configType, configMode, configRules } = validateTarget(
-			options.type,
-			options.mode,
-			options.rules,
-		);
+		const { configType, configMode } = validateTarget(options.type, options.mode);
 		const cliGhProxy = options.ghProxy;
 
 		let configFile = "proxy.yaml";
@@ -35,28 +30,20 @@ cli
 
 		const { url: targetUrl, base } = buildTargetUrl({ ghProxy: cliGhProxy ?? undefined });
 
-		// Append type/mode/rules for this generation
+		// Append type/mode for this generation
 		const params = new URLSearchParams(targetUrl.split("?")[1] || "");
 		params.set("type", configType);
 		params.set("mode", configMode);
-		if (configRules && configRules !== "category") {
-			params.set("rules", configRules);
-		}
 		const finalUrl = `${base}/?${params.toString()}`;
 
 		const modeLabels: Record<string, string> = {
-			full: "Full",
-			dual: "Dual (Domestic/Global)",
-			white: "White (Domestic-Direct)",
-			black: "Black (Overseas-Proxy)",
+			solo: "Solo (single exit)",
+			category: "Category (27 groups)",
+			granular: "Granular (per service)",
 		};
 
 		console.log(pc.green("\n✔ Worker URL Generated Successfully!"));
-		console.log(
-			pc.magenta(
-				`  Target: ${configType} / Mode: ${modeLabels[configMode]} / Rules: ${configRules}`,
-			),
-		);
+		console.log(pc.magenta(`  Target: ${configType} / Mode: ${modeLabels[configMode]}`));
 		console.log(`${pc.cyan(finalUrl)}\n`);
 	});
 

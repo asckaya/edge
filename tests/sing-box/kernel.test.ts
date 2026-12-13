@@ -17,19 +17,15 @@ describe.skipIf(!canRunBareKernelTest("sing-box"))("Sing-box Bare Kernel Validat
 		stubFetch: true,
 	};
 
-	test("Sing-box Full Mode", async () => {
-		expect(await runBareKernelTest(options, "sing-box")).toBe(true);
+	test("Sing-box Category Mode", async () => {
+		expect(await runBareKernelTest(options, "sing-box", "category")).toBe(true);
 	}, 30000);
 
-	test("Sing-box Dual Mode", async () => {
-		expect(await runBareKernelTest(options, "sing-box-dual")).toBe(true);
+	test("Sing-box Solo Mode", async () => {
+		expect(await runBareKernelTest(options, "sing-box", "solo")).toBe(true);
 	}, 30000);
 
-	test("Sing-box White Mode", async () => {
-		expect(await runBareKernelTest(options, "sing-box-white")).toBe(true);
-	}, 30000);
-
-	test("Sing-box Black Mode", async () => {
-		expect(await runBareKernelTest(options, "sing-box-black")).toBe(true);
+	test("Sing-box Granular Mode", async () => {
+		expect(await runBareKernelTest(options, "sing-box", "granular")).toBe(true);
 	}, 30000);
 });

@@ -249,6 +249,57 @@ const PROTOCOL_BUILDERS: Record<string, ProtocolBuilder> = {
 		if (p.dns) q.set("dns", joinCsv(p.dns));
 		return [`wireguard://${privateKey}@${server}:${port}?${q.toString()}#${name}`];
 	},
+	easytier: (p, name) => {
+		const q = new URLSearchParams();
+		if (p["network-name"]) q.set("network-name", str(p["network-name"]));
+		for (const field of [
+			"network-secret",
+			"hostname",
+			"ipv4",
+			"local-private-key",
+			"local-public-key",
+			"instance-name",
+			"state-dir",
+			"encryption-algorithm",
+			"tld-dns-zone",
+			"dialer-proxy",
+			"interface-name",
+			"ip-version",
+		]) {
+			if (p[field]) q.set(String(field), str(p[field]));
+		}
+		for (const field of [
+			"peers",
+			"listeners",
+			"mapped-listeners",
+			"exit-nodes",
+			"proxy-networks",
+		]) {
+			const value = p[field];
+			if (value) q.set(String(field), joinCsv(value));
+		}
+		for (const field of [
+			"dhcp",
+			"secure-mode",
+			"no-listener",
+			"udp",
+			"accept-dns",
+			"enable-exit-node",
+			"enable-encryption",
+			"private-mode",
+			"latency-first",
+			"disable-p2p",
+			"enable-kcp-proxy",
+			"disable-kcp-input",
+			"enable-quic-proxy",
+			"disable-quic-input",
+		]) {
+			if (p[field] !== undefined) q.set(String(field), String(p[field]));
+		}
+		if (p.mtu) q.set("mtu", str(p.mtu));
+		if (p["routing-mark"]) q.set("routing-mark", str(p["routing-mark"]));
+		return [`easytier://easytier?${q.toString()}#${name}`];
+	},
 	tailscale: (p, name) => {
 		const authKey = p["auth-key"] || "";
 		const q = new URLSearchParams();

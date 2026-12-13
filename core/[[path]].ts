@@ -5,7 +5,7 @@ import { version } from "../package.json";
 import type { EdgeEnv } from "./src/env";
 import { shortlinkApp } from "./src/routes/shortlink";
 import { RequestParamsSchema } from "./src/types";
-import { normalizeConfigTarget } from "./src/utils/config-target";
+import { inferConfigTypeFromUserAgent, resolveMode } from "./src/utils/config-target";
 import { buildMihomoConfig } from "./src/utils/mihomo";
 import { parseProxyTextToNodes, renderProxyYaml } from "./src/utils/proxy-parser";
 import { buildSingBoxConfig } from "./src/utils/sing-box/index";
@@ -13,7 +13,7 @@ import { fetchSubscriptionNodes, parseSubscriptionContent } from "./src/utils/su
 
 export const app = new Hono<{ Bindings: EdgeEnv }>();
 
-const RESERVED_QUERY_KEYS = new Set(["secret", "proxies", "type", "mode", "rules", "gh_proxy"]);
+const RESERVED_QUERY_KEYS = new Set(["secret", "proxies", "type", "mode", "gh_proxy"]);
 
 function buildRequestParams(searchParams: URLSearchParams, userAgent: string) {
 	const subscriptions = [];
@@ -28,9 +28,11 @@ function buildRequestParams(searchParams: URLSearchParams, userAgent: string) {
 		}
 	}
 
+	const type = searchParams.get("type")?.trim() || inferConfigTypeFromUserAgent(userAgent);
+
 	return {
-		...normalizeConfigTarget(searchParams.get("type"), searchParams.get("mode"), userAgent),
-		rules: searchParams.get("rules") ?? undefined,
+		type,
+		mode: searchParams.get("mode")?.trim() || undefined,
 		secret: searchParams.get("secret") ?? undefined,
 		proxies: searchParams.get("proxies") ?? undefined,
 		gh_proxy: searchParams.get("gh_proxy") ?? undefined,
@@ -95,13 +97,12 @@ app.get("*", async (c) => {
 
 	const {
 		type: configType,
-		mode,
-		rules,
 		secret: providedSecret,
 		proxies: customProxiesRaw,
 		gh_proxy: ghProxy,
 		subscriptions,
 	} = parseResult.output;
+	const mode = resolveMode(parseResult.output.mode, subscriptions.length);
 
 	const isStash = configType === "stash";
 	const isSingBox = configType === "sing-box";
@@ -130,7 +131,6 @@ app.get("*", async (c) => {
 			customNodes,
 			ghProxy,
 			mode,
-			rules,
 		});
 
 		return c.json(finalConfig, 200, { "Cache-Control": "no-cache" });
@@ -151,7 +151,6 @@ app.get("*", async (c) => {
 		ghProxy,
 		isStash,
 		mode,
-		rules,
 	});
 
 	return c.text(finalYaml, 200, {

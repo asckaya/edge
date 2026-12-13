@@ -329,6 +329,45 @@ export const MieruSchema = v.object({
 	"traffic-pattern": v.optional(v.string()),
 });
 
+export const EasytierSchema = v.object({
+	name: v.string(),
+	type: v.literal("easytier"),
+	"network-name": v.string(),
+	"network-secret": v.optional(v.string()),
+	hostname: v.optional(v.string()),
+	ipv4: v.optional(v.string()),
+	dhcp: v.optional(v.boolean()),
+	peers: v.optional(v.array(v.string())),
+	"secure-mode": v.optional(v.boolean()),
+	"local-private-key": v.optional(v.string()),
+	"local-public-key": v.optional(v.string()),
+	listeners: v.optional(v.array(v.string())),
+	"no-listener": v.optional(v.boolean()),
+	"mapped-listeners": v.optional(v.array(v.string())),
+	"exit-nodes": v.optional(v.array(v.string())),
+	"proxy-networks": v.optional(v.array(v.string())),
+	"instance-name": v.optional(v.string()),
+	"state-dir": v.optional(v.string()),
+	udp: v.optional(v.boolean()),
+	"accept-dns": v.optional(v.boolean()),
+	"enable-exit-node": v.optional(v.boolean()),
+	"enable-encryption": v.optional(v.boolean()),
+	"encryption-algorithm": v.optional(v.string()),
+	"private-mode": v.optional(v.boolean()),
+	"latency-first": v.optional(v.boolean()),
+	"disable-p2p": v.optional(v.boolean()),
+	"enable-kcp-proxy": v.optional(v.boolean()),
+	"disable-kcp-input": v.optional(v.boolean()),
+	"enable-quic-proxy": v.optional(v.boolean()),
+	"disable-quic-input": v.optional(v.boolean()),
+	mtu: v.optional(v.union([v.number(), v.string()])),
+	"tld-dns-zone": v.optional(v.string()),
+	"dialer-proxy": v.optional(v.string()),
+	"interface-name": v.optional(v.string()),
+	"routing-mark": v.optional(v.union([v.number(), v.string()])),
+	"ip-version": v.optional(v.string()),
+});
+
 export const TrusttunnelSchema = v.object({
 	...BaseProxySchema.entries,
 	type: v.literal("trusttunnel"),
@@ -379,23 +418,20 @@ export const AnyProxySchema = v.variant("type", [
 	MasqueSchema,
 	MieruSchema,
 	TrusttunnelSchema,
+	EasytierSchema,
 	ShadowtlsSchema,
 ]);
 
 export type ProxyNode = v.InferOutput<typeof AnyProxySchema>;
 
 export const CONFIG_TYPES = ["mihomo", "stash", "sing-box"] as const;
-export const CONFIG_MODES = ["full", "dual", "white", "black"] as const;
-export const CONFIG_RULES = ["category", "granular"] as const;
+export const CONFIG_MODES = ["solo", "category", "granular"] as const;
 
 export const ConfigTypeSchema = v.picklist(CONFIG_TYPES);
 export type ConfigType = v.InferOutput<typeof ConfigTypeSchema>;
 
 export const ConfigModeSchema = v.picklist(CONFIG_MODES);
 export type ConfigMode = v.InferOutput<typeof ConfigModeSchema>;
-
-export const ConfigRulesSchema = v.picklist(CONFIG_RULES);
-export type ConfigRules = v.InferOutput<typeof ConfigRulesSchema>;
 
 export interface Subscription {
 	name: string;
@@ -404,8 +440,7 @@ export interface Subscription {
 
 export const RequestParamsSchema = v.object({
 	type: v.optional(ConfigTypeSchema, "mihomo"),
-	mode: v.optional(ConfigModeSchema, "full"),
-	rules: v.optional(ConfigRulesSchema, "category"),
+	mode: v.optional(ConfigModeSchema),
 	secret: v.optional(v.string(), "edge-default"),
 	proxies: v.optional(v.string(), ""),
 	gh_proxy: v.optional(v.union([v.literal(""), v.pipe(v.string(), v.url())]), ""),

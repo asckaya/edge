@@ -1,4 +1,4 @@
-import type { ConfigMode, ConfigRules, Subscription } from "../../types";
+import type { ConfigMode, Subscription } from "../../types";
 import type { LooseProxyNode } from "../proxy-node";
 
 export interface BuildMihomoOptions {
@@ -10,19 +10,10 @@ export interface BuildMihomoOptions {
 	ghProxy?: string | null;
 	isStash: boolean;
 	mode: ConfigMode;
-	rules?: ConfigRules;
 }
 
-// Mihomo scenario-group layout selector. Mirrors the sing-box `layout` concept
-// (sing-box/types.ts GroupDefinition['layout']) but covers mihomo-specific
-// proxy-list orderings.
-//
-//   default          → [PROXY, ...commonProxyChoices]                 use=provider, filter=common
-//   block-first      → [REJECT, DIRECT, PROXY, ...autoGroupNames]     use=none,    filter=none
-//   direct-first     → [DIRECT, REJECT, PROXY, ...autoGroupNames]     use=provider, filter=common
-//   direct-proxy     → [DIRECT, PROXY]                                use=none,    filter=none
-//   direct-proxy-rej → [DIRECT, PROXY, REJECT, ...autoGroupNames]     use=provider, filter=common
-//   proxy-direct     → [PROXY, DIRECT, ...autoGroupNames]             use=provider, filter=common
+// Where a group places its first choices. `buildMihomoGroupOutbounds` owns the
+// concrete lists; `*-first` layouts put a region node group at the head.
 export type MihomoGroupLayout =
 	| "default"
 	| "block-first"

@@ -1,10 +1,11 @@
-import type { ConfigMode, ConfigRules } from "../../types";
+import type { ConfigMode } from "../../types";
 import type { LooseProxyNode } from "../proxy-node";
+
+export { SELF_HOSTED_GROUP_TAG, TAILSCALE_GROUP_TAG } from "../shared-constants";
+
 import type { ResolvedSubscription } from "../subscription-parser";
 
 export const DOWNLOAD_SELECTOR_TAG = "📦 资源下载";
-export const SELF_HOSTED_GROUP_TAG = "Self-Hosted";
-export const TAILSCALE_GROUP_TAG = "Tailscale";
 export const SINGBOX_DIRECT_TAG = "direct";
 export const SINGBOX_BLOCK_TAG = "block";
 export const LOCAL_DNS_TAG = "local-dns";
@@ -34,7 +35,6 @@ export interface BuildSingBoxOptions {
 	customNodes: LooseProxyNode[];
 	ghProxy?: string | null;
 	mode: ConfigMode;
-	rules?: ConfigRules;
 }
 
 export interface TaggedNode {

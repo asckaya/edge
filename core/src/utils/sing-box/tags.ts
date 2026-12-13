@@ -1,5 +1,6 @@
 import { SINGBOX_OUTBOUND_TYPES } from "../protocol-registry";
 import { coerceProxyNodes, type LooseProxyNode } from "../proxy-node";
+import { classifyRegion } from "../region-index";
 
 // Conservative "subscription status" node detector (7 keywords).
 // Applied at config-build time to drop placeholder nodes from expired subscriptions.
@@ -86,6 +87,10 @@ export function extractCountryCodeFromFlag(name: string): string | null {
 export function extractCountryCodeFromName(name: string): string | null {
 	const rawName = String(name || "").trim();
 	if (!rawName) return null;
+	// Region groups and node flags share one classifier before falling back to
+	// the broader country table, which is only used for labels.
+	const region = classifyRegion(rawName);
+	if (region) return region;
 	const fromFlag = extractCountryCodeFromFlag(rawName);
 	if (fromFlag) return fromFlag;
 	const nameMatch = rawName.match(COUNTRY_NAME_REGEX);

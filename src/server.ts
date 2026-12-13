@@ -7,11 +7,6 @@ type WorkerEnv = Omit<EdgeEnv, "ASSETS"> & { ASSETS: { fetch: typeof fetch } };
 /** Paths that look like a static file (has an extension) or a bundled asset. */
 const ASSET_PATH = /\.[a-zA-Z0-9]+$/;
 
-/**
- * Static tool pages are real `.html` files (see `public/`). Their extensionless
- * form is kept alive as a permanent redirect so old bookmarks keep working.
- */
-const TOOL_PAGES = new Set(["ip", "dns", "webrtc", "claude", "tools"]);
 type WorkerExecutionContext = ExecutionContext;
 
 const tanstackFetch = createStartHandler(defaultStreamHandler);
@@ -41,14 +36,6 @@ const server = {
 		if (url.pathname === "/" && url.searchParams.toString() !== "") {
 			return app.fetch(request, env, ctx);
 		}
-		// Legacy extensionless tool URLs (`/ip` → `/ip.html`).
-		const toolSlug = url.pathname.slice(1);
-		if (TOOL_PAGES.has(toolSlug)) {
-			const target = new URL(url);
-			target.pathname = `/${toolSlug}.html`;
-			return Response.redirect(target.toString(), 308);
-		}
-
 		// Files come from Cloudflare Assets; every other path is an app route and is
 		// rendered by TanStack. Asking Assets about route paths made Assets and the
 		// router canonicalise trailing slashes in opposite directions — an endless

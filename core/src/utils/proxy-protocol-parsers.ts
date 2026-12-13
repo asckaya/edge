@@ -92,6 +92,63 @@ function parseSip003PluginOpts(raw: string): Record<string, unknown> {
 }
 
 export const PROTOCOL_PARSERS: Record<string, ProtocolParser> = {
+	easytier: (url, { name }) => {
+		const node: Record<string, unknown> = {
+			name,
+			type: "easytier",
+			"network-name": url.searchParams.get("network-name") || url.hostname,
+		};
+		pickStr(
+			url,
+			node,
+			"network-secret",
+			"hostname",
+			"ipv4",
+			"local-private-key",
+			"local-public-key",
+			"instance-name",
+			"state-dir",
+			"encryption-algorithm",
+			"tld-dns-zone",
+			"dialer-proxy",
+			"interface-name",
+			"ip-version",
+		);
+		for (const field of [
+			"peers",
+			"listeners",
+			"mapped-listeners",
+			"exit-nodes",
+			"proxy-networks",
+		]) {
+			const value = csvParam(url, field);
+			if (value) node[field] = value;
+		}
+		for (const field of [
+			"dhcp",
+			"secure-mode",
+			"no-listener",
+			"udp",
+			"accept-dns",
+			"enable-exit-node",
+			"enable-encryption",
+			"private-mode",
+			"latency-first",
+			"disable-p2p",
+			"enable-kcp-proxy",
+			"disable-kcp-input",
+			"enable-quic-proxy",
+			"disable-quic-input",
+		]) {
+			const value = optBoolParam(url, field);
+			if (value !== undefined) node[field] = value;
+		}
+		const mtu = intOrStrParam(url, "mtu");
+		if (mtu !== undefined) node.mtu = mtu;
+		const routingMark = intOrStrParam(url, "routing-mark");
+		if (routingMark !== undefined) node["routing-mark"] = routingMark;
+		return node;
+	},
 	tailscale: (url, { name, password }) => {
 		const node: Record<string, unknown> = {
 			name,

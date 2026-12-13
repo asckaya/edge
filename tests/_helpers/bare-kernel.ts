@@ -59,6 +59,7 @@ export function canRunBareKernelTest(binaryName: string): boolean {
 export async function runBareKernelTest(
 	options: BareKernelTestOptions,
 	type: string,
+	mode?: string,
 ): Promise<boolean> {
 	const {
 		name,
@@ -82,6 +83,7 @@ export async function runBareKernelTest(
 
 	const params = new URLSearchParams();
 	params.set("type", type);
+	if (mode) params.set("mode", mode);
 	if (parsedYaml.secret) params.set("secret", parsedYaml.secret);
 	if (parsedYaml.gh_proxy) params.set("gh_proxy", parsedYaml.gh_proxy);
 

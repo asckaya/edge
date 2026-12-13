@@ -34,6 +34,8 @@ export default defineConfig({
 		useTabs: true,
 	},
 	lint: {
+		// Bundled Sub-Store artifact: generated, minified, not linted.
+		ignorePatterns: ["public/substore/**"],
 		options: {
 			typeAware: true,
 		},
@@ -41,6 +43,14 @@ export default defineConfig({
 			"@typescript-eslint/no-base-to-string": "off",
 			"@typescript-eslint/restrict-template-expressions": "off",
 		},
+		overrides: [
+			{
+				// The Sub-Store glue is a top-level script: `operator` is its entry point,
+				// not a dead local, and `context` is part of Sub-Store's signature.
+				files: ["scripts/substore/operator.js"],
+				rules: { "no-unused-vars": "off" },
+			},
+		],
 	},
 	optimizeDeps: {
 		exclude: ["@tanstack/react-start"],

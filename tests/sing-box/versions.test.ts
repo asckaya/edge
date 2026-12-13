@@ -21,47 +21,36 @@ describe("Sing-box Kernel - Versions", () => {
 			};
 		};
 		expect(json.outbounds).toBeDefined();
-		expect(json.route.rule_set.length).toBeGreaterThan(20);
+		// 1.14 fans stock sets out over `{tag}` templates, so the count stays small
+		expect(json.route.rule_set.length).toBeGreaterThan(5);
 	});
 
-	test("Dual Edition", async () => {
+	test("Solo Edition", async () => {
 		vi.stubGlobal("fetch", mockFetch);
-		const res = await callWorker("http://localhost/?type=sing-box-dual&Airport=http://sub.com");
-		const json = (await res.json()) as {
-			outbounds: unknown[];
-			route: {
-				rule_set: unknown[];
-				rules: Array<{ outbound: string; rule_set?: string[] }>;
-				final: string;
-			};
-		};
-		// All scenario rules should point to 🚀 节点选择
-		expect(
-			json.route.rules.some((r) => r.outbound === "🚀 节点选择" && r.rule_set?.includes("google")),
-		).toBe(true);
-	});
-
-	test("White Edition", async () => {
-		vi.stubGlobal("fetch", mockFetch);
-		const res = await callWorker("http://localhost/?type=sing-box-white&Sub=http://sub.com");
+		const res = await callWorker(
+			"http://localhost/?type=sing-box&mode=solo&Airport=http://sub.com",
+		);
 		const json = (await res.json()) as {
 			outbounds: Array<{ tag: string }>;
-			route: { final: string };
+			route: { rules: Array<{ outbound?: string }>; final: string };
 		};
-		// White-list: final route to proxy
 		expect(json.route.final).toBe("🚀 节点选择");
-		expect(json.outbounds.some((item) => item.tag === "🔒 国内服务")).toBe(true);
+		expect(json.outbounds.some((o) => o.tag === "📹 油管视频")).toBe(false);
+		expect(json.route.rules.some((r) => r.outbound === "🚀 节点选择")).toBe(false);
 	});
 
-	test("Black Edition", async () => {
+	test("Category Edition", async () => {
 		vi.stubGlobal("fetch", mockFetch);
-		const res = await callWorker("http://localhost/?type=sing-box-black&Sub=http://sub.com");
+		const res = await callWorker(
+			"http://localhost/?type=sing-box&mode=category&Airport=http://sub.com",
+		);
 		const json = (await res.json()) as {
 			outbounds: Array<{ tag: string }>;
-			route: { final: string };
+			route: { rules: Array<{ outbound?: string; rule_set?: string[] }>; final: string };
 		};
-		// Black-list: final route to direct
-		expect(json.route.final).toBe("direct");
-		expect(json.outbounds.some((item) => item.tag === "🔒 国内服务")).toBe(true);
+		expect(json.outbounds.some((o) => o.tag === "📹 油管视频")).toBe(true);
+		expect(
+			json.route.rules.some((r) => r.outbound === "📹 油管视频" && r.rule_set?.includes("youtube")),
+		).toBe(true);
 	});
 });

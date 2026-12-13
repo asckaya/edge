@@ -16,19 +16,15 @@ describe.skipIf(!canRunBareKernelTest("mihomo"))("Mihomo Bare Kernel Validation"
 		env: { SKIP_GEO_DOWNLOAD: "1" },
 	};
 
-	test("Mihomo Full Mode", async () => {
-		expect(await runBareKernelTest(options, "mihomo")).toBe(true);
+	test("Mihomo Solo Mode", async () => {
+		expect(await runBareKernelTest(options, "mihomo", "solo")).toBe(true);
 	}, 30000);
 
-	test("Mihomo Dual Mode", async () => {
-		expect(await runBareKernelTest(options, "mihomo-dual")).toBe(true);
+	test("Mihomo Category Mode", async () => {
+		expect(await runBareKernelTest(options, "mihomo", "category")).toBe(true);
 	}, 30000);
 
-	test("Mihomo White Mode", async () => {
-		expect(await runBareKernelTest(options, "mihomo-white")).toBe(true);
-	}, 30000);
-
-	test("Mihomo Black Mode", async () => {
-		expect(await runBareKernelTest(options, "mihomo-black")).toBe(true);
+	test("Mihomo Granular Mode", async () => {
+		expect(await runBareKernelTest(options, "mihomo", "granular")).toBe(true);
 	}, 30000);
 });

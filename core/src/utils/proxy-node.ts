@@ -20,18 +20,7 @@ function normalizePort(port: unknown): number | string | undefined {
 	return undefined;
 }
 
-/**
- * snake_case → kebab-case key mappings for proxy node fields.
- *
- * Sources that produce snake_case (sing-box reverse parser, some YAML
- * subscriptions) and camelCase (some YAML subscriptions) are normalized to
- * the kebab-case canonical form declared in `AnyProxySchema` (`types.ts`).
- *
- * The table is exported so tests can validate it against the schema
- * (every target key must be a real schema field; every multi-word kebab
- * schema field that has a snake_case counterpart elsewhere should have an
- * entry here). See `tests/common/coerce-mappings.test.ts`.
- */
+/** snake_case / camelCase → the canonical kebab-case field names in `AnyProxySchema`. */
 export const KEY_MAPPINGS: Record<string, string> = {
 	peer_public_key: "peer-public-key",
 	pre_shared_key: "preshared-key",

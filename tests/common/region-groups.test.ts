@@ -72,24 +72,22 @@ describe("Regional service groups default proxy ordering", () => {
 	});
 
 	test("Mihomo YAML renders regional node group at first position for regional services", () => {
-		const yaml = renderMihomoGroups(
-			{
-				providerNames: ["Airport"],
-				autoGroupNames: ["⚡ Airport 自动选择"],
-			},
-			"",
-			false,
-			"category",
-		);
+		const yaml = renderMihomoGroups({
+			providerNames: ["Airport"],
+			autoGroupNames: ["⚡ Airport 自动选择"],
+			selfHostedNames: [],
+			regionMembers: new Map<string, string[]>(),
+			mode: "category",
+		});
 
 		// JP Services proxies list starts with 🇯🇵 日本节点
-		expect(yaml).toMatch(/name: 🇯🇵 日本服务[\s\S]*?proxies: \[🇯🇵 日本节点, 🚀 节点选择/);
+		expect(yaml).toMatch(/name: 🇯🇵 日本服务[\s\S]*?proxies: \["🇯🇵 日本节点", "🚀 节点选择"/);
 		// TW Services proxies list starts with 🇹🇼 台湾节点
-		expect(yaml).toMatch(/name: 🇹🇼 台湾服务[\s\S]*?proxies: \[🇹🇼 台湾节点, 🚀 节点选择/);
+		expect(yaml).toMatch(/name: 🇹🇼 台湾服务[\s\S]*?proxies: \["🇹🇼 台湾节点", "🚀 节点选择"/);
 		// HK Services proxies list starts with 🇭🇰 香港节点
-		expect(yaml).toMatch(/name: 🇭🇰 香港服务[\s\S]*?proxies: \[🇭🇰 香港节点, 🚀 节点选择/);
+		expect(yaml).toMatch(/name: 🇭🇰 香港服务[\s\S]*?proxies: \["🇭🇰 香港节点", "🚀 节点选择"/);
 		// UK Services proxies list starts with 🇬🇧 英国节点
-		expect(yaml).toMatch(/name: 🇬🇧 英国服务[\s\S]*?proxies: \[🇬🇧 英国节点, 🚀 节点选择/);
+		expect(yaml).toMatch(/name: 🇬🇧 英国服务[\s\S]*?proxies: \["🇬🇧 英国节点", "🚀 节点选择"/);
 	});
 
 	test("Sing-box outbounds place regional node group at first position", () => {
@@ -105,23 +103,30 @@ describe("Regional service groups default proxy ordering", () => {
 			"🇬🇧 英国节点",
 		];
 
-		const jpOutbounds = buildGroupOutbounds("jp-first", sampleChoices);
+		const regionTags = new Set([
+			"🇭🇰 香港节点",
+			"🇯🇵 日本节点",
+			"🇺🇸 美国节点",
+			"🇹🇼 台湾节点",
+			"🇬🇧 英国节点",
+		]);
+		const jpOutbounds = buildGroupOutbounds("jp-first", sampleChoices, regionTags);
 		expect(jpOutbounds[0]).toBe("🇯🇵 日本节点");
 		expect(jpOutbounds[1]).toBe("🚀 节点选择");
 
-		const twOutbounds = buildGroupOutbounds("tw-first", sampleChoices);
+		const twOutbounds = buildGroupOutbounds("tw-first", sampleChoices, regionTags);
 		expect(twOutbounds[0]).toBe("🇹🇼 台湾节点");
 		expect(twOutbounds[1]).toBe("🚀 节点选择");
 
-		const hkOutbounds = buildGroupOutbounds("hk-first", sampleChoices);
+		const hkOutbounds = buildGroupOutbounds("hk-first", sampleChoices, regionTags);
 		expect(hkOutbounds[0]).toBe("🇭🇰 香港节点");
 		expect(hkOutbounds[1]).toBe("🚀 节点选择");
 
-		const gbOutbounds = buildGroupOutbounds("gb-first", sampleChoices);
+		const gbOutbounds = buildGroupOutbounds("gb-first", sampleChoices, regionTags);
 		expect(gbOutbounds[0]).toBe("🇬🇧 英国节点");
 		expect(gbOutbounds[1]).toBe("🚀 节点选择");
 
-		const usOutbounds = buildGroupOutbounds("us-first", sampleChoices);
+		const usOutbounds = buildGroupOutbounds("us-first", sampleChoices, regionTags);
 		expect(usOutbounds[0]).toBe("🇺🇸 美国节点");
 		expect(usOutbounds[1]).toBe("🚀 节点选择");
 	});
@@ -132,27 +137,27 @@ describe("Regional service groups default proxy ordering", () => {
 		expect(jpGroup?.layout).toBe("jp-first");
 	});
 
-	test("Dual mode routes regional locked services to regional node groups", () => {
-		const dualCategoryRules = resolveRouteRules({ isDual: true, rules: "category" });
+	test("regional service rules target regional node groups", () => {
+		const dualCategoryRules = resolveRouteRules("category");
 		const jpRule = dualCategoryRules.find((r) => r.rule_set === "dmm");
 		const twRule = dualCategoryRules.find((r) => r.rule_set === "bahamut");
 		const hkRule = dualCategoryRules.find((r) => r.rule_set === "tvb");
 		const ukRule = dualCategoryRules.find((r) => r.rule_set === "bbc");
 
-		expect(jpRule?.outbound).toBe("🇯🇵 日本节点");
-		expect(twRule?.outbound).toBe("🇹🇼 台湾节点");
-		expect(hkRule?.outbound).toBe("🇭🇰 香港节点");
-		expect(ukRule?.outbound).toBe("🇬🇧 英国节点");
+		expect(jpRule?.outbound).toBe("🇯🇵 日本服务");
+		expect(twRule?.outbound).toBe("🇹🇼 台湾服务");
+		expect(hkRule?.outbound).toBe("🇭🇰 香港服务");
+		expect(ukRule?.outbound).toBe("🇬🇧 英国服务");
 
-		const dualGranularRules = resolveRouteRules({ isDual: true, rules: "granular" });
+		const dualGranularRules = resolveRouteRules("granular");
 		const dmmRule = dualGranularRules.find((r) => r.rule_set === "dmm");
 		const bahaRule = dualGranularRules.find((r) => r.rule_set === "bahamut");
 		const tvbRule = dualGranularRules.find((r) => r.rule_set === "tvb");
 		const bbcRule = dualGranularRules.find((r) => r.rule_set === "bbc");
 
-		expect(dmmRule?.outbound).toBe("🇯🇵 日本节点");
-		expect(bahaRule?.outbound).toBe("🇹🇼 台湾节点");
-		expect(tvbRule?.outbound).toBe("🇭🇰 香港节点");
-		expect(bbcRule?.outbound).toBe("🇬🇧 英国节点");
+		expect(dmmRule?.outbound).toBe("DMM");
+		expect(bahaRule?.outbound).toBe("巴哈姆特");
+		expect(tvbRule?.outbound).toBe("TVB");
+		expect(bbcRule?.outbound).toBe("BBC iPlayer");
 	});
 });

@@ -36,9 +36,9 @@ export const GROUP_TAGS = {
 	FINAL: "🐟 漏网之鱼",
 };
 
-// Backwards compatibility for PROXY_SELECTOR_TAG, DIRECT_TAG
-export const PROXY_SELECTOR_TAG = GROUP_TAGS.PROXY;
-export const DIRECT_TAG = GROUP_TAGS.DIRECT;
+// Source-bucket groups shared by every kernel.
+export const SELF_HOSTED_GROUP_TAG = "Self-Hosted";
+export const TAILSCALE_GROUP_TAG = "Tailscale";
 
 export const SCENARIO_GROUPS = [
 	GROUP_TAGS.JP_SERVICES,
@@ -93,11 +93,14 @@ export const CLASH_API_PORT = 9090;
 export const EXTERNAL_UI_URL =
 	"https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip";
 export const TUN_EXCLUDE_ADDRESSES = [
+	"127.0.0.0/8",
 	"10.0.0.0/8",
 	"100.64.0.0/10",
 	"100.100.100.101/32",
+	"169.254.0.0/16",
 	"172.16.0.0/12",
 	"192.168.0.0/16",
+	"224.0.0.0/4",
 ];
 export const DNS_LOCAL_SERVER = "223.5.5.5";
 export const DNS_REMOTE_SERVER = "8.8.8.8";

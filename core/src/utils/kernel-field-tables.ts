@@ -1,24 +1,7 @@
 import { isMihomoSupported, isStashSupported } from "./protocol-registry";
 import type { LooseProxyNode } from "./proxy-node";
 
-/**
- * Per-protocol field rewrite rules shared by the mihomo and stash outbound
- * builders. Both kernels consume canonical `LooseProxyNode` objects (kebab-
- * case, post-`coerceProxyNode`) and emit kernel-specific YAML; the only
- * differences are field renames, nested renames, default values, and field
- * strips. Centralizing these as data makes the two kernels' field knowledge
- * co-located and diffable, and keeps round-trip symmetry visible in one
- * place.
- *
- * Field-name conventions:
- *  - mihomo: kebab-case (matches mihomo docs); `socks` type renamed to `socks5`.
- *  - stash:  kebab-case; uses `auth`/`up-speed`/`down-speed` for hysteria2,
- *    `keepalive` for wireguard, and `socks5` for socks.
- *
- * Protocol support itself (which protocols each kernel accepts) is declared
- * in `protocol-registry.ts` (`KERNEL_PROTOCOL_SUPPORT`); this table only
- * governs field-level rewrites for supported protocols.
- */
+/** Per-protocol rename/strip/default table for the mihomo and stash outbounds. */
 export type Kernel = "mihomo" | "stash";
 
 const KERNEL_SUPPORT_GATE: Record<Kernel, (type: string) => boolean> = {
@@ -191,10 +174,9 @@ export const KERNEL_PROTOCOL_RULES: Record<string, KernelProtocolRule> = {
 		strip: { mihomo: ["path"], stash: ["sni", "fingerprint", "path", "name-cert-verify"] },
 	},
 	snell: {
-		// mihomo: strip sing-box v6 fields (userkey/mode) + server-cert-fingerprint (snell has no TLS in mihomo).
-		// stash: documents reuse/mode/userkey (v4-v6) but not the TLS fields.
+		// mihomo keeps `userkey` (Snell v6 outbound, v1.19.35+); `mode` is a sing-box/stash field.
 		strip: {
-			mihomo: ["userkey", "mode", "server-cert-fingerprint"],
+			mihomo: ["mode", "server-cert-fingerprint"],
 			stash: ["client-fingerprint", "server-cert-fingerprint"],
 		},
 	},

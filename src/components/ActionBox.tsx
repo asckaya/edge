@@ -1,7 +1,7 @@
 import { Check, Copy, ExternalLink, Link2, Loader2, Scissors, Terminal } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import type { ConfigRules } from "../../core/src/types";
+import type { ConfigMode, ConfigType } from "../../core/src/types";
 import { buildConfigUrl } from "@/lib/build-url";
 import { readAccessKey, withAccessKey } from "@/lib/links";
 import type {
@@ -13,8 +13,8 @@ import type {
 interface ActionBoxProps {
 	proxiesText: string;
 	subs: Subscription[];
-	configType: string;
-	rules?: ConfigRules;
+	kernel: ConfigType;
+	mode: ConfigMode;
 	ghProxy?: string;
 	secret: string;
 	lang?: "zh" | "en";
@@ -69,8 +69,8 @@ const TRANSLATIONS_ACTION = {
 export default function ActionBox({
 	proxiesText,
 	subs,
-	configType,
-	rules,
+	kernel,
+	mode,
 	ghProxy,
 	secret,
 	lang = "zh",
@@ -98,8 +98,8 @@ export default function ActionBox({
 	const generateUrl = () => {
 		const url = buildConfigUrl({
 			origin: window.location.origin,
-			configType,
-			rules,
+			kernel,
+			mode,
 			secret,
 			subscriptions: subs,
 			proxiesText,
@@ -166,24 +166,13 @@ export default function ActionBox({
 		}
 	};
 
-	const getKernelBadge = (type: string) => {
-		if (type.startsWith("sing-box")) return "sing-box · json";
-		if (type.startsWith("stash")) return "stash · yaml";
-		return "mihomo · yaml";
-	};
-
-	const getModeBadge = (type: string) => {
-		if (type.endsWith("-dual")) return "dual";
-		if (type.endsWith("-white")) return "white";
-		if (type.endsWith("-black")) return "black";
-		return "full";
-	};
+	const kernelBadge = `${kernel} · ${kernel === "sing-box" ? "json" : "yaml"}`;
 
 	const t = TRANSLATIONS_ACTION[lang];
 
 	const spec = [
-		{ label: t.kernel, value: getKernelBadge(configType) },
-		{ label: t.depth, value: getModeBadge(configType) },
+		{ label: t.kernel, value: kernelBadge },
+		{ label: t.depth, value: mode },
 		{ label: t.activeSubs, value: String(subscriptionAnalysis.activeCount).padStart(2, "0") },
 		{ label: t.customNodes, value: String(customNodesCount).padStart(2, "0") },
 	];

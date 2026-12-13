@@ -61,6 +61,15 @@ function consumeCreateQuota(clientId: string): { allowed: boolean; retryAfter: n
 	return { allowed: true, retryAfter: 0 };
 }
 
+interface ShortLinkRecord {
+	target: string;
+	createdAt: number;
+	lastUsedAt: number;
+	accessKey?: string;
+	ttl?: number;
+	[extra: string]: unknown;
+}
+
 /** Test hook: drop all throttling state between cases. */
 export function resetCreateQuota(): void {
 	createWindows.clear();
@@ -120,13 +129,10 @@ shortlinkApp.post(
 
 		// Ordinary links are ephemeral by default; admin custom slugs are not.
 		const effectiveTtl = ttlSeconds ?? (customSlug ? undefined : ORDINARY_TTL_SECONDS);
-		const record: Record<string, unknown> = { target, createdAt: Date.now() };
-		if (accessKey) {
-			record.accessKey = accessKey;
-		}
-		if (effectiveTtl) {
-			record.ttl = effectiveTtl;
-		}
+		const now = Date.now();
+		const record: ShortLinkRecord = { target, createdAt: now, lastUsedAt: now };
+		if (accessKey) record.accessKey = accessKey;
+		if (effectiveTtl) record.ttl = effectiveTtl;
 
 		const kvOptions: { expirationTtl?: number } = {};
 		if (effectiveTtl) {
@@ -158,15 +164,9 @@ shortlinkApp.get("/s/:slug", async (c) => {
 		return c.text("Not found", 404);
 	}
 
-	let record: {
-		target?: string;
-		accessKey?: string;
-		ttl?: number;
-		createdAt?: number;
-		lastUsedAt?: number;
-	};
+	let record: ShortLinkRecord;
 	try {
-		record = JSON.parse(raw);
+		record = JSON.parse(raw) as ShortLinkRecord;
 	} catch {
 		return c.text("Not found", 404);
 	}
@@ -187,8 +187,7 @@ shortlinkApp.get("/s/:slug", async (c) => {
 	// Sliding expiry: a link that is actually used stays alive, an unused one is
 	// garbage-collected by KV itself once its TTL elapses.
 	if (record.ttl) {
-		const last = record.lastUsedAt ?? record.createdAt ?? 0;
-		if (Date.now() - last > RENEW_INTERVAL_MS) {
+		if (Date.now() - record.lastUsedAt > RENEW_INTERVAL_MS) {
 			const renewed = JSON.stringify({ ...record, lastUsedAt: Date.now() });
 			const write = kv.put(`sl:${slug}`, renewed, { expirationTtl: record.ttl });
 			try {
@@ -285,22 +284,13 @@ shortlinkApp.put(
 
 		const body = c.req.valid("json");
 
-		const prevRecord = JSON.parse(existing) as {
-			target: string;
-			accessKey?: string;
-			createdAt?: number;
-		};
-		const nextRecord: Record<string, unknown> = {
+		const prevRecord = JSON.parse(existing) as ShortLinkRecord;
+		const nextRecord: ShortLinkRecord = {
+			...prevRecord,
 			target: body.target ?? prevRecord.target,
-			createdAt: prevRecord.createdAt ?? Date.now(),
-			updatedAt: Date.now(),
+			lastUsedAt: Date.now(),
 		};
-		// accessKey: if provided, update it; if omitted, keep the previous value.
-		if (body.accessKey) {
-			nextRecord.accessKey = body.accessKey;
-		} else if (prevRecord.accessKey) {
-			nextRecord.accessKey = prevRecord.accessKey;
-		}
+		if (body.accessKey) nextRecord.accessKey = body.accessKey;
 
 		const kvOptions: { expirationTtl?: number } = {};
 		if (body.ttlSeconds) {

@@ -1,9 +1,10 @@
 import type { LooseProxyNode } from "../proxy-node";
-import { HEALTH_CHECK_URL, PROXY_SELECTOR_TAG } from "../shared-constants";
+import { classifyRegion } from "../region-index";
+import { GROUP_TAGS, HEALTH_CHECK_URL } from "../shared-constants";
 import type { ResolvedSubscription } from "../subscription-parser";
 import { getSingBoxGroupDefinitions, REGION_DEFINITIONS } from "./definitions";
 import { buildGeoNodeLabel } from "./geo";
-import { createUniqueTag, extractCountryCodeFromName, normalizeProxyList } from "./tags";
+import { createUniqueTag, normalizeProxyList } from "./tags";
 import {
 	AUTO_SELECT_TAG,
 	DOWNLOAD_SELECTOR_TAG,
@@ -25,7 +26,7 @@ export function buildRegionGroups(
 	const regionMap = new Map<string, string[]>();
 	for (const region of REGION_DEFINITIONS) regionMap.set(region.code, []);
 	for (const tagged of taggedNodes) {
-		const code = extractCountryCodeFromName(tagged.node.name);
+		const code = classifyRegion(tagged.node.name);
 		if (code && regionMap.has(code)) regionMap.get(code)?.push(tagged.tag);
 	}
 	return REGION_DEFINITIONS.map((r) => ({
@@ -40,11 +41,14 @@ export function buildGroupChoices(
 	selfHostedNodeTags: string[],
 	tailscaleNodeTags: string[],
 	allNodeTags: string[],
+	options: { includeSelfHosted?: boolean; includeDownload?: boolean } = {},
 ) {
+	const { includeSelfHosted = true, includeDownload = true } = options;
 	const autoTags = providerSelectors.map((p) => p.autoTag).filter(Boolean);
 	const selectTags = providerSelectors.map((p) => p.selectTag).filter(Boolean);
 	const regionTags = regionGroups.map((g) => g.tag);
-	const selfHostedTags = selfHostedNodeTags.length > 0 ? [SELF_HOSTED_GROUP_TAG] : [];
+	const selfHostedTags =
+		includeSelfHosted && selfHostedNodeTags.length > 0 ? [SELF_HOSTED_GROUP_TAG] : [];
 	const tailscaleTags = tailscaleNodeTags.length > 0 ? [TAILSCALE_GROUP_TAG] : [];
 
 	const groupChoices = [
@@ -58,8 +62,13 @@ export function buildGroupChoices(
 	const allChoices = [...groupChoices, ...allNodeTags];
 
 	return {
-		mainChoices: [DOWNLOAD_SELECTOR_TAG, SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG, ...allChoices],
-		proxyChoices: [PROXY_SELECTOR_TAG, SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG, ...groupChoices],
+		mainChoices: [
+			...(includeDownload ? [DOWNLOAD_SELECTOR_TAG] : []),
+			SINGBOX_DIRECT_TAG,
+			SINGBOX_BLOCK_TAG,
+			...allChoices,
+		],
+		proxyChoices: [GROUP_TAGS.PROXY, SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG, ...groupChoices],
 		downloadChoices: [
 			...autoTags,
 			...selectTags,
@@ -96,15 +105,16 @@ export function buildUrlTest(tag: string, outbounds: string[]): Record<string, u
 export function buildGroupOutbounds(
 	layout: GroupDefinition["layout"],
 	proxyChoices: string[],
+	regionTags: ReadonlySet<string> = new Set(),
 ): string[] {
 	if (layout === "direct-only" || layout === "direct-main")
-		return [SINGBOX_DIRECT_TAG, PROXY_SELECTOR_TAG];
+		return [SINGBOX_DIRECT_TAG, GROUP_TAGS.PROXY];
 	if (layout === "main-direct")
 		return [
-			PROXY_SELECTOR_TAG,
+			GROUP_TAGS.PROXY,
 			SINGBOX_DIRECT_TAG,
 			...proxyChoices.filter(
-				(t) => ![PROXY_SELECTOR_TAG, SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG].includes(t),
+				(t) => ![GROUP_TAGS.PROXY, SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG].includes(t),
 			),
 		];
 	if (layout === "direct-first") return [SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG, ...proxyChoices];
@@ -124,12 +134,21 @@ export function buildGroupOutbounds(
 			"us-first": "🇺🇸 美国节点",
 		};
 		const regionTag = tagMap[layout];
+		if (!regionTags.has(regionTag)) {
+			return [
+				GROUP_TAGS.PROXY,
+				SINGBOX_DIRECT_TAG,
+				...proxyChoices.filter(
+					(t) => ![GROUP_TAGS.PROXY, SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG].includes(t),
+				),
+			];
+		}
 		return [
 			regionTag,
-			PROXY_SELECTOR_TAG,
+			GROUP_TAGS.PROXY,
 			SINGBOX_DIRECT_TAG,
 			...proxyChoices.filter(
-				(t) => ![regionTag, PROXY_SELECTOR_TAG, SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG].includes(t),
+				(t) => ![regionTag, GROUP_TAGS.PROXY, SINGBOX_DIRECT_TAG, SINGBOX_BLOCK_TAG].includes(t),
 			),
 		];
 	}
@@ -144,7 +163,7 @@ export function buildTaggedNodes(
 ) {
 	const groupDefs = getSingBoxGroupDefinitions(rulesMode);
 	const usedTags = new Set<string>([
-		PROXY_SELECTOR_TAG,
+		GROUP_TAGS.PROXY,
 		DOWNLOAD_SELECTOR_TAG,
 		SELF_HOSTED_GROUP_TAG,
 		TAILSCALE_GROUP_TAG,

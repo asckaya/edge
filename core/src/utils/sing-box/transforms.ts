@@ -1,20 +1,4 @@
-/**
- * Sing-box ↔ canonical LooseProxyNode transform pair.
- *
- * This file co-locates the forward transform (canonical → sing-box) and its
- * inverse (sing-box → canonical) so that any field mapping change is visible
- * side-by-side. The two directions are NOT derived from a shared declarative
- * table because each direction has intentional asymmetries:
- *
- *   - `buildTls` synthesizes a TLS object from sparse canonical signals
- *     (tls===true, security==='tls', sni, alpn, utls.enabled, reality-opts…).
- *   - `applyTls` reads a rich sing-box TLS object and dispatches `server_name`
- *     back to `sni` or `servername` depending on the protocol.
- *
- * If you add/rename a field on one side, update the matching branch on the
- * other side. The `tests/sing-box/round-trip.test.ts` suite verifies the pair
- * stays consistent for every protocol.
- */
+/** Canonical → sing-box and sing-box → canonical, kept side by side because the two directions are deliberately asymmetric. */
 
 import { isSingBoxOutbound } from "../protocol-registry";
 import { coerceProxyNode, type LooseProxyNode } from "../proxy-node";

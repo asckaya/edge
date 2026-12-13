@@ -1,6 +1,6 @@
 {
 	"name": "edge",
-	"version": "2026.11.30",
+	"version": "2026.12.13",
 	"private": true,
 	"type": "module",
 	"scripts": {
@@ -17,7 +17,8 @@
 		"local": "tsx scripts/yaml-to-config.ts",
 		"short": "tsx scripts/gen-short.ts",
 		"version:update": "node scripts/update-version.js",
-		"prepare": "husky"
+		"prepare": "husky",
+		"build:substore": "tsx scripts/build-substore.ts"
 	},
 	"dependencies": {
 		"@cloudflare/vite-plugin": "^1.45.1",

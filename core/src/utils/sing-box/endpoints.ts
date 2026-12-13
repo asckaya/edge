@@ -1,18 +1,7 @@
 import { isSingBoxEndpoint } from "../protocol-registry";
 import type { LooseProxyNode } from "../proxy-node";
 
-/**
- * Unified sing-box endpoint builder.
- *
- * sing-box v1.14+ requires tailscale and wireguard to be emitted as
- * `config.endpoints` entries (not `config.outbounds`). This function
- * dispatches on `node.type` and returns the endpoint-shaped object, or
- * `null` for non-endpoint types (which should be emitted as outbounds via
- * `toSingBoxOutbound` instead).
- *
- * Protocol support is declared in `core/src/utils/protocol-registry.ts`
- * (`KERNEL_PROTOCOL_SUPPORT`): types with `singbox: 'endpoint'` are handled here.
- */
+/** sing-box v1.14 emits wireguard/tailscale under `endpoints`, not `outbounds`. */
 export function toSingBoxEndpoint(node: LooseProxyNode): Record<string, unknown> | null {
 	if (!isSingBoxEndpoint(node.type)) return null;
 	if (node.type === "tailscale") return buildTailscaleEndpoint(node);

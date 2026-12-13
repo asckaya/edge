@@ -24,12 +24,12 @@ describe("Core Routing & Security", () => {
 
 	test("Detects sing-box and mode from User-Agent and query parameters", async () => {
 		const res = await callWorker(
-			`http://localhost/?mode=black&proxies=${customProxy}`,
+			`http://localhost/?mode=solo&proxies=${customProxy}`,
 			"SINGBOX/1.13",
 		);
 		expect(res.headers.get("content-type")).toContain("application/json");
 		const json = (await res.json()) as { route: { final: string } };
-		expect(json.route.final).toBe("direct");
+		expect(json.route.final).toBe("🚀 节点选择");
 	});
 
 	test("Rendered configs are private: no wildcard CORS, never cached, never indexed", async () => {
@@ -44,7 +44,7 @@ describe("Core Routing & Security", () => {
 	test("Detects Stash from User-Agent", async () => {
 		const res = await callWorker(`http://localhost/?proxies=${customProxy}`, "StAsH/3.2.0");
 		const text = await res.text();
-		expect(text).toContain("mixed-port: 7897");
+		expect(text).toContain("proxy-groups:");
 		expect(text).not.toContain("external-controller: 0.0.0.0:9090");
 	});
 
@@ -56,7 +56,7 @@ describe("Core Routing & Security", () => {
 
 	test("Explicit type takes precedence over User-Agent", async () => {
 		const res = await callWorker(
-			`http://localhost/?type=sing-box&mode=full&proxies=${customProxy}`,
+			`http://localhost/?type=sing-box&mode=category&proxies=${customProxy}`,
 			"Mihomo/1.19",
 		);
 		expect(res.headers.get("content-type")).toContain("application/json");

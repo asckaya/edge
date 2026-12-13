@@ -47,14 +47,14 @@ describe("Shortlink API", () => {
 				{
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ target: "https://example.com/?type=mihomo&mode=dual" }),
+					body: JSON.stringify({ target: "https://example.com/?type=mihomo&mode=category" }),
 				},
 				envWith(kv),
 			);
 			expect(res.status).toBe(200);
 			const json = (await res.json()) as Record<string, unknown>;
 			expect(json.slug).toBeTruthy();
-			expect(json.target).toBe("https://example.com/?type=mihomo&mode=dual");
+			expect(json.target).toBe("https://example.com/?type=mihomo&mode=category");
 			expect(json.shortUrl).toContain(`/s/${json.slug}`);
 			// persisted in KV
 			expect(kv.store.has(`sl:${json.slug}`)).toBe(true);
@@ -324,13 +324,13 @@ describe("Shortlink API", () => {
 		test("merges query params (type/mode override works)", async () => {
 			kv.store.set(
 				"sl:abc",
-				JSON.stringify({ target: "https://target.com/?type=mihomo&mode=full" }),
+				JSON.stringify({ target: "https://target.com/?type=mihomo&mode=category" }),
 			);
-			const res = await shortlinkApp.request("/s/abc?type=sing-box&mode=dual", {}, envWith(kv));
+			const res = await shortlinkApp.request("/s/abc?type=sing-box&mode=granular", {}, envWith(kv));
 			expect(res.status).toBe(302);
 			const location = new URL(res.headers.get("location") ?? "");
 			expect(location.searchParams.get("type")).toBe("sing-box");
-			expect(location.searchParams.get("mode")).toBe("dual");
+			expect(location.searchParams.get("mode")).toBe("granular");
 		});
 
 		test("strips key param from merged query", async () => {
@@ -453,7 +453,10 @@ describe("Shortlink API", () => {
 	// ---------- PUT /api/shorten/:slug (admin) ----------
 	describe("PUT /api/shorten/:slug (admin)", () => {
 		test("requires admin key", async () => {
-			kv.store.set("sl:abc", JSON.stringify({ target: "https://old.com" }));
+			kv.store.set(
+				"sl:abc",
+				JSON.stringify({ target: "https://old.com", createdAt: 1, lastUsedAt: 1 }),
+			);
 			const res = await shortlinkApp.request(
 				"/api/shorten/abc",
 				{
@@ -467,7 +470,10 @@ describe("Shortlink API", () => {
 		});
 
 		test("updates target", async () => {
-			kv.store.set("sl:abc", JSON.stringify({ target: "https://old.com", createdAt: 1000 }));
+			kv.store.set(
+				"sl:abc",
+				JSON.stringify({ target: "https://old.com", createdAt: 1000, lastUsedAt: 1000 }),
+			);
 			const res = await shortlinkApp.request(
 				"/api/shorten/abc",
 				{
@@ -485,11 +491,14 @@ describe("Shortlink API", () => {
 			const stored = JSON.parse(storedRaw);
 			expect(stored.target).toBe("https://new.com");
 			expect(stored.createdAt).toBe(1000);
-			expect(stored.updatedAt).toBeDefined();
+			expect(stored.lastUsedAt).toBeGreaterThan(1000);
 		});
 
 		test("updates accessKey", async () => {
-			kv.store.set("sl:abc", JSON.stringify({ target: "https://old.com" }));
+			kv.store.set(
+				"sl:abc",
+				JSON.stringify({ target: "https://old.com", createdAt: 1, lastUsedAt: 1 }),
+			);
 			await shortlinkApp.request(
 				"/api/shorten/abc",
 				{
@@ -557,7 +566,10 @@ describe("Shortlink API", () => {
 		});
 
 		test("updates TTL", async () => {
-			kv.store.set("sl:abc", JSON.stringify({ target: "https://old.com" }));
+			kv.store.set(
+				"sl:abc",
+				JSON.stringify({ target: "https://old.com", createdAt: 1, lastUsedAt: 1 }),
+			);
 			const res = await shortlinkApp.request(
 				"/api/shorten/abc",
 				{
@@ -574,14 +586,20 @@ describe("Shortlink API", () => {
 	// ---------- DELETE /api/shorten/:slug (admin) ----------
 	describe("DELETE /api/shorten/:slug (admin)", () => {
 		test("requires admin key", async () => {
-			kv.store.set("sl:abc", JSON.stringify({ target: "https://old.com" }));
+			kv.store.set(
+				"sl:abc",
+				JSON.stringify({ target: "https://old.com", createdAt: 1, lastUsedAt: 1 }),
+			);
 			const res = await shortlinkApp.request("/api/shorten/abc", { method: "DELETE" }, envWith(kv));
 			expect(res.status).toBe(403);
 			expect(kv.store.has("sl:abc")).toBe(true);
 		});
 
 		test("deletes the record", async () => {
-			kv.store.set("sl:abc", JSON.stringify({ target: "https://old.com" }));
+			kv.store.set(
+				"sl:abc",
+				JSON.stringify({ target: "https://old.com", createdAt: 1, lastUsedAt: 1 }),
+			);
 			const res = await shortlinkApp.request(
 				"/api/shorten/abc",
 				{ method: "DELETE", headers: { "x-admin-key": ADMIN_KEY } },

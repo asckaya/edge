@@ -1,10 +1,9 @@
-import { configModeFlags } from "../config-target";
 import type { LooseProxyNode } from "../proxy-node";
 import { routeTailscaleTraffic } from "../rules-registry";
 import { CLASH_API_PORT, EXTERNAL_UI_URL, MIXED_PORT } from "../shared-constants";
 import { buildDns } from "./dns";
 import { toSingBoxEndpoint } from "./endpoints";
-import { buildTaggedNodes } from "./groups";
+import { buildRegionGroups, buildTaggedNodes } from "./groups";
 import { buildOutbounds } from "./outbounds";
 import { buildRoute } from "./route";
 import { AUTO_SELECT_TAG, type BuildSingBoxOptions } from "./types";
@@ -12,8 +11,7 @@ import { AUTO_SELECT_TAG, type BuildSingBoxOptions } from "./types";
 export async function buildSingBoxConfig(
 	options: BuildSingBoxOptions,
 ): Promise<Record<string, unknown>> {
-	const { secret, subscriptions, customNodes, ghProxy, mode, rules: rulesMode } = options;
-	const { isWhite, isBlack, isDual } = configModeFlags(mode);
+	const { secret, subscriptions, customNodes, ghProxy, mode } = options;
 	const tailscaleNodes: LooseProxyNode[] = [];
 	const wireguardNodes: LooseProxyNode[] = [];
 	const otherCustomNodes: LooseProxyNode[] = [];
@@ -24,7 +22,7 @@ export async function buildSingBoxConfig(
 	}
 
 	const { taggedNodes, providerSelectors, selfHostedNodeTags, tailscaleNodeTags } =
-		buildTaggedNodes(subscriptions, otherCustomNodes, tailscaleNodes, rulesMode);
+		buildTaggedNodes(subscriptions, otherCustomNodes, tailscaleNodes);
 
 	if (taggedNodes.length === 0 && tailscaleNodes.length === 0 && wireguardNodes.length === 0) {
 		throw new Error(
@@ -37,13 +35,13 @@ export async function buildSingBoxConfig(
 		providerSelectors,
 		selfHostedNodeTags,
 		tailscaleNodeTags,
-		isWhite,
-		isBlack,
-		isDual,
-		rulesMode,
+		mode,
 	);
 	const dns = buildDns(tailscaleNodes[0]?.name);
-	const route = buildRoute({ isWhite, isBlack, isDual, rules: rulesMode, ghProxy });
+	// Region groups are pruned to the regions that actually have nodes, so the
+	// rule plan must drop any region-service rule that lost its group.
+	const availableRegionTags = new Set(buildRegionGroups(taggedNodes).map((r) => r.tag));
+	const route = buildRoute({ mode, ghProxy, availableGroups: availableRegionTags });
 
 	// Filter DNS rules to only reference rule-sets that actually exist in route.rule_set
 	if (dns.rules && Array.isArray(dns.rules)) {

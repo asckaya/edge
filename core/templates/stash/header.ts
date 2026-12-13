@@ -1,13 +1,5 @@
-import { MIXED_PORT } from "../../src/utils/shared-constants";
-import { GEODATA_URLS_YAML } from "../shared/geox";
-
+// Stash header. Stash runs as a system-wide VPN client: no mixed port, no LAN
+// exposure, no mihomo latency knobs.
 export const configStashHeader = `ipv6: false
 log-level: info
-mixed-port: ${MIXED_PORT}
-allow-lan: true
-unified-delay: true
-tcp-concurrent: true
-geodata-mode: true
-
-${GEODATA_URLS_YAML}
 `;

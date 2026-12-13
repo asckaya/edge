@@ -1,25 +1,8 @@
 import type { LooseProxyNode } from "./proxy-node";
 
 /**
- * Kernel protocol support registry.
- *
- * Single source of truth for which proxy protocols each kernel supports, and
- * how. Replaces 5 previously-scattered declaration sites:
- *   - inline `return null` lists in `toMihomoOutbound` (mihomo/outbounds.ts)
- *   - inline `return null` lists in `toStashOutbound` (mihomo/stash-outbounds.ts)
- *   - fallthrough `return null` in `toSingBoxOutbound` (sing-box/outbounds.ts)
- *   - endpoint dispatch in `toSingBoxEndpoint` (sing-box/endpoints.ts)
- *
- * `mihomo` / `stash`: `true` = supported as outbound, `null` = not supported.
- * `singbox`: `'outbound'` = regular outbound, `'endpoint'` = endpoint-only
- * (sing-box v1.14+ migrated wireguard/tailscale to the endpoint system),
- * `null` = not supported.
- *
- * Verifiable against official docs:
- *   - mihomo: https://wiki.metacubex.one/en/config/proxies/
- *   - stash:  https://stash.wiki/en/proxy-protocols/proxy-types
- *   - sing-box v1.14+: https://sing-box.sagernet.org/configuration/outbound/
- *                      https://sing-box.sagernet.org/configuration/endpoint/
+ * Which kernel supports which protocol, and how. `singbox: "endpoint"` marks
+ * sing-box v1.14 endpoints (wireguard, tailscale) that are not plain outbounds.
  */
 export type SingBoxSupport = "outbound" | "endpoint" | null;
 export type MihomoStashSupport = true | null;
@@ -48,6 +31,8 @@ export const KERNEL_PROTOCOL_SUPPORT = {
 	mieru: { mihomo: true, stash: true, singbox: null },
 	// stash-only protocols
 	juicity: { mihomo: null, stash: true, singbox: null },
+	// mihomo-only mesh VPN outbound (v1.19.31+)
+	easytier: { mihomo: true, stash: null, singbox: null },
 	trusttunnel: { mihomo: true, stash: true, singbox: null },
 	// sing-box-only protocols
 	naive: { mihomo: null, stash: null, singbox: "outbound" },

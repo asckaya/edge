@@ -15,7 +15,7 @@ A worker-first proxy subscription orchestration engine running on Cloudflare Wor
 - **Web UI + API in one worker** — TanStack Start SSR frontend + Hono API behind a single `src/server.ts` entrypoint.
 - **120fps spotlight/3D effects** — native CSS variable–driven DOM updates, no React re-renders.
 - **Short-link service** — Cloudflare KV-backed API with custom slugs (admin-auth), access keys, TTL, and kernel-agnostic targets (one slug serves all kernels via `type`/`mode` query overrides).
-- **18 protocols** — vless, vmess, ss, trojan, wireguard, hysteria2, tuic, tailscale, anytls, socks, http, snell, juicity, naive, masque, mieru, trusttunnel, shadowtls.
+- **19 protocols** — vless, vmess, ss, trojan, wireguard, hysteria2, tuic, tailscale, anytls, socks, http, snell, juicity, naive, masque, mieru, trusttunnel, shadowtls, easytier.
 
 ## 🚀 Quick Start
 
@@ -34,17 +34,16 @@ A worker-first proxy subscription orchestration engine running on Cloudflare Wor
 | Param       | Required | Description                                                                         |
 | ----------- | -------- | ----------------------------------------------------------------------------------- |
 | `type`      | no       | Config format: `mihomo`, `stash`, `sing-box`. Inferred from `User-Agent` if omitted |
-| `mode`      | no       | Routing mode: `full`, `dual`, `white`, `black` (default `full`)                     |
-| `rules`     | no       | Rule granularity: `category` (aggregated, default), `granular` (fine-grained)       |
+| `mode`      | no       | Routing shape: `solo`, `category` (default with providers), `granular`              |
 | `secret`    | no       | Dashboard/API password (default `edge-default`)                                     |
-| `proxies`   | no       | Self-hosted node URIs (one per line, any of the 18 protocols)                       |
+| `proxies`   | no       | Self-hosted node URIs (one per line, any of the 19 protocols)                       |
 | `gh_proxy`  | no       | GitHub rule-source mirror prefix (e.g. `https://mirror.ghproxy.com/`)               |
 | `[SubName]` | ≥1       | Airport subscriptions, e.g. `Airport1=https://sub.url`                              |
 
 **Example:**
 
 ```text
-https://your-edge.workers.dev/?type=mihomo&mode=dual&rules=granular&secret=xxx&MySub=https://airport.url
+https://your-edge.workers.dev/?type=mihomo&mode=category&secret=xxx&MySub=https://airport.url
 ```
 
 When `type` is omitted, the UA is matched case-insensitively:
@@ -54,16 +53,18 @@ When `type` is omitted, the UA is matched case-insensitively:
 - `sing-box` / `singbox` → sing-box
 - unknown → Mihomo (default)
 
-Legacy combined values (e.g. `type=mihomo-dual`) still work.
+`type` and `mode` are independent parameters; there is no combined form.
 
 ## 📊 Routing modes
 
-| Mode    | Behavior                   | Best for                                                                    |
-| ------- | -------------------------- | --------------------------------------------------------------------------- |
-| `full`  | Granular routing           | All 20+ rule groups (AI / media / dev / finance / …)                        |
-| `dual`  | Consolidated (recommended) | Full rules, foreign scenarios merged into one selector; BT/PT forced direct |
-| `white` | Direct-first               | Only defined foreign rules proxied; rest falls back to `DIRECT`             |
-| `black` | Proxy-first                | Only defined domestic rules direct; rest falls back to proxies              |
+| Mode       | Behavior                                                                     | Best for                              |
+| ---------- | ---------------------------------------------------------------------------- | ------------------------------------- |
+| `solo`     | No scenario groups; domestic/BT direct, ads blocked, everything else proxied | A handful of self-hosted nodes        |
+| `category` | 27 aggregated scenario groups (AI / media / dev / finance / …)               | Everyday use (default with providers) |
+| `granular` | One group per service (OpenAI, Netflix, GitHub, Spotify, …)                  | Pinning a single service to one node  |
+
+With no provider and no explicit `mode`, the config is `solo` — category routing over two
+hand-written nodes only produces dead groups.
 
 ### Supported kernels
 
@@ -76,7 +77,7 @@ Legacy combined values (e.g. `type=mihomo-dual`) still work.
 ├── core/                         # Hono backend (runs on CF Workers)
 │   ├── [[path]].ts               # Main Hono app: config rendering + request dispatch
 │   ├── src/
-│   │   ├── types.ts              # Valibot schemas (18 protocols) + request params
+│   │   ├── types.ts              # Valibot schemas (19 protocols) + request params
 │   │   ├── env.ts                # Cloudflare bindings (ASSETS / EDGE_KV / EDGE_ADMIN_KEY)
 │   │   ├── routes/
 │   │   │   └── shortlink.ts      # Short-link API (KV-backed, sValidator)

@@ -21,31 +21,28 @@ describe("Stash Kernel", () => {
 		expect(yaml.dns).toBeDefined();
 	});
 
-	test("Dual Edition", async () => {
-		const res = await callWorker("http://localhost/?type=stash-dual&Airport=http://sub.com");
-		const yaml = YAML.parse(await res.text());
-		expect(yaml.rules.some((r: string) => r.includes("🚀 节点选择") && r.includes("youtube"))).toBe(
-			true,
+	test("Category Edition", async () => {
+		const res = await callWorker(
+			"http://localhost/?type=stash&mode=category&Airport=http://sub.com",
 		);
+		const yaml = YAML.parse(await res.text());
+		expect(yaml["proxy-groups"].some((g: { name: string }) => g.name === "📹 油管视频")).toBe(true);
+		expect(yaml.rules).toContain("MATCH,🐟 漏网之鱼");
 	});
 
-	test("White Edition", async () => {
-		const res = await callWorker("http://localhost/?type=stash-white&Airport=http://sub.com");
+	test("Solo Edition", async () => {
+		const res = await callWorker("http://localhost/?type=stash&mode=solo&Airport=http://sub.com");
 		const yaml = YAML.parse(await res.text());
-		expect(yaml.rules.some((r: string) => r.includes("MATCH,🚀 节点选择"))).toBe(true);
-		expect(yaml["proxy-groups"].some((g: { name: string }) => g.name === "🔒 国内服务")).toBe(true);
-	});
-
-	test("Black Edition", async () => {
-		const res = await callWorker("http://localhost/?type=stash-black&Airport=http://sub.com");
-		const yaml = YAML.parse(await res.text());
-		expect(yaml.rules.some((r: string) => r.includes("MATCH,DIRECT"))).toBe(true);
-		expect(yaml["proxy-groups"].some((g: { name: string }) => g.name === "🔒 国内服务")).toBe(true);
+		expect(yaml["proxy-groups"].some((g: { name: string }) => g.name === "📹 油管视频")).toBe(
+			false,
+		);
+		expect(yaml.rules).toContain("MATCH,🚀 节点选择");
 	});
 
 	test("supports Tailscale nodes in Stash output", async () => {
 		const params = new URLSearchParams({
-			type: "stash-dual",
+			type: "stash",
+			mode: "solo",
 			proxies: [
 				`ss://${Buffer.from("aes-256-gcm:password").toString("base64")}@127.0.0.1:8388#Local-SS`,
 				"tailscale://tskey-auth-test@controlplane.tailscale.com#Tailscale-Node",

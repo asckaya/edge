@@ -1,14 +1,7 @@
 import type { LooseProxyNode } from "../proxy-node";
 import { parseOutbound } from "./transforms";
 
-/**
- * Parse a sing-box subscription config into canonical `LooseProxyNode[]`.
- *
- * The per-protocol inverse transforms (`parseOutbound`, `applyTls`,
- * `applyTransport`) live in `./transforms.ts` alongside their forward
- * counterparts (`toSingBoxOutbound`, `buildTls`, `buildTransport`) so any
- * field change is visible side-by-side.
- */
+/** sing-box subscription config → canonical nodes. Inverse transforms live in `transforms.ts`. */
 export function parseSingBoxOutbounds(input: unknown): LooseProxyNode[] {
 	if (!input || typeof input !== "object") return [];
 	const root = input as Record<string, unknown>;

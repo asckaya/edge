@@ -1,4 +1,4 @@
-import type { ConfigRules } from "../../types";
+import type { ConfigMode } from "../../types";
 import {
 	CORE_GROUPS,
 	DIRECT_REDIRECT_GROUPS,
@@ -6,7 +6,7 @@ import {
 	SCENARIO_GROUPS,
 } from "../shared-constants";
 import { GRANULAR_SCENARIO_GROUPS } from "../rules/route-rules";
-import type { MihomoGroupDefinition } from "./types";
+import type { MihomoGroupDefinition, MihomoGroupLayout } from "./types";
 
 export const REGION_SERVICE_LAYOUTS: Record<
 	string,
@@ -56,7 +56,7 @@ export const REGION_SERVICE_LAYOUTS: Record<
 // Scenario group → layout. Groups not listed here use the `default` layout.
 // Mirrors the sing-box GROUP_DEFINITIONS table (sing-box/definitions.ts) so
 // both kernels share a single source of intent for per-group proxy ordering.
-const GROUP_LAYOUTS: Record<string, MihomoGroupDefinition["layout"]> = {
+const GROUP_LAYOUTS: Record<string, MihomoGroupLayout> = {
 	[GROUP_TAGS.AD_BLOCK]: "block-first",
 	[GROUP_TAGS.CN_SERVICES]: "direct-first",
 	[GROUP_TAGS.PRIVATE_NET]: "direct-first",
@@ -66,19 +66,15 @@ const GROUP_LAYOUTS: Record<string, MihomoGroupDefinition["layout"]> = {
 	...REGION_SERVICE_LAYOUTS,
 };
 
-export function getMihomoGroupDefinitions(
-	rulesMode: ConfigRules = "category",
-): MihomoGroupDefinition[] {
-	const scenarios = rulesMode === "granular" ? GRANULAR_SCENARIO_GROUPS : SCENARIO_GROUPS;
-	return [
+export function getMihomoGroupDefinitions(mode: ConfigMode): MihomoGroupDefinition[] {
+	if (mode === "solo") return [];
+	const scenarios = mode === "granular" ? GRANULAR_SCENARIO_GROUPS : SCENARIO_GROUPS;
+	const names = [
 		...scenarios,
 		...DIRECT_REDIRECT_GROUPS,
 		...CORE_GROUPS.filter(
 			(g) => ![GROUP_TAGS.DIRECT, GROUP_TAGS.REJECT, GROUP_TAGS.PROXY].includes(g),
 		),
-	].map((name) => ({ name, layout: GROUP_LAYOUTS[name] ?? "default" }));
+	];
+	return [...new Set(names)].map((name) => ({ name, layout: GROUP_LAYOUTS[name] ?? "default" }));
 }
-
-// Full-mode scenario group list for category rules
-export const MIHOMO_GROUP_DEFINITIONS: MihomoGroupDefinition[] =
-	getMihomoGroupDefinitions("category");

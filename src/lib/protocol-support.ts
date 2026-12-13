@@ -4,18 +4,9 @@ import { KERNEL_PROTOCOL_SUPPORT } from "../../core/src/utils/protocol-registry"
 export type KernelId = ConfigType;
 
 /**
- * Extract the protocol scheme from a single proxy URI line.
- *
- * Accepts the project's custom URI schemes (snell://, masque://, mieru://,
- * trusttunnel://, shadowtls://, juicity://, naive+https://, naive+quic://)
- * plus the standard ones (vless://, vmess://, trojan://, ss://, ...).
- * Returns the canonical protocol key used in KERNEL_PROTOCOL_SUPPORT, or
- * null when the line is blank, a comment, or has no recognizable scheme.
- *
- * NOTE: this is a deliberately lightweight scan (no full URL parse) so it
- * stays cheap even for large pasted subscription blobs. It mirrors the
- * scheme-detection logic in core/src/utils/proxy-parser.ts but only needs
- * the scheme, not the parsed node.
+ * Canonical protocol key for a proxy URI line. Scheme-only scan (no URL parse)
+ * so large pasted blobs stay cheap; returns null for blanks, comments and
+ * unknown schemes.
  */
 export function extractProtocol(line: string): string | null {
 	const trimmed = line.trim();
@@ -24,9 +15,7 @@ export function extractProtocol(line: string): string | null {
 	const match = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):\/\//);
 	if (!match?.[1]) return null;
 	const scheme = match[1].toLowerCase();
-	// Map URI schemes back to the canonical protocol keys in the registry.
-	// Most schemes already match the key (vless, vmess, trojan, ...).
-	// Only the aliases that differ need explicit remapping.
+	// Only schemes that differ from their registry key need remapping.
 	const ALIASES: Record<string, string> = {
 		ss: "ss",
 		shadowsocks: "ss",

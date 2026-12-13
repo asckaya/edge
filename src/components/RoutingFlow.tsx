@@ -4,7 +4,7 @@ import type { FlowData, FlowItem, FlowStep, Lang, Mode } from "./RoutingFlow.dat
 import { FLOW_DATA } from "./RoutingFlow.data";
 
 interface RoutingFlowProps {
-	mode: string; // '', '-dual', '-white', '-black'
+	mode: string;
 	lang: Lang;
 }
 
@@ -62,7 +62,7 @@ function FlowColumn({ step }: { step: FlowStep }) {
 
 export default function RoutingFlow({ mode, lang }: RoutingFlowProps) {
 	const isChinese = lang === "zh";
-	const flow: FlowData = FLOW_DATA[mode as Mode][lang];
+	const flow: FlowData = FLOW_DATA[mode as Mode]?.[lang] ?? FLOW_DATA.category.zh;
 	const [step1, step2, step3] = flow.steps;
 	if (!(step1 && step2 && step3)) return null;
 

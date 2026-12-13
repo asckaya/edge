@@ -23,7 +23,7 @@ All routing, rules, and layout configurations are governed by central registry c
   - `CORE_GROUPS`: Core routing targets (Proxy, Direct, Reject).
   - Region-first layouts (`jp-first`, `tw-first`, `hk-first`, `gb-first`, `us-first`): Automatically places the corresponding regional node group at the first position in selector outbounds/proxies.
 - **Protocol Registry (`protocol-registry.ts`)**:
-  - `KERNEL_PROTOCOL_SUPPORT`: 18-entry table mapping protocol → `{mihomo, stash, singbox}` support. Deep-frozen at runtime; covered by a drift-detection test (`tests/common/protocol-registry.test.ts`).
+  - `KERNEL_PROTOCOL_SUPPORT`: 19-entry table mapping protocol → `{mihomo, stash, singbox}` support. Deep-frozen at runtime; covered by a drift-detection test (`tests/common/protocol-registry.test.ts`).
   - Helpers: `isMihomoSupported`, `isStashSupported`, `isSingBoxOutbound`, `isSingBoxEndpoint`, `isSingBoxSupported`, `asProtocolType`, `hasKnownProtocol`.
   - Also imported by the frontend (`src/lib/protocol-support.ts`) to warn users when a protocol is unsupported by the selected kernel — pure data, no CF Workers dependency.
 - **Kernel Field Tables (`kernel-field-tables.ts`)**:
@@ -32,32 +32,24 @@ All routing, rules, and layout configurations are governed by central registry c
 
 ---
 
-## 2. Kernel Features & Orchestration Modes
+## 2. Kernels & Modes
 
-The system operates across 3 target kernels with 4 orchestration depth settings and 2 rule granularity options. Kernel, mode, and rules are separate request parameters:
+Three kernels (`mihomo`, `stash`, `sing-box`) and one shape parameter: `mode`.
 
-- `type`: `mihomo`, `stash`, or `sing-box`.
-- `mode`: `full`, `dual`, `white`, or `black` (defaults to `full`).
-- `rules`: `category` or `granular` (defaults to `category`).
+| Mode       | Shape                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `solo`     | No scenario groups. Domestic / private / BT / NTP → `DIRECT`, ads → reject, locked-site services → their region node group, everything else → `🚀 节点选择`. |
+| `category` | 27 aggregated scenario groups + core groups; unmatched traffic → `🐟 漏网之鱼` (mihomo) / `🚀 节点选择` (sing-box).                                          |
+| `granular` | Per-service groups on top of category; same fallback.                                                                                                        |
 
-| Mode    | Behavior                                                                                     |
-| ------- | -------------------------------------------------------------------------------------------- |
-| `full`  | Granular routing across all 20+ scenario-specific outbounds.                                 |
-| `dual`  | Consolidates all foreign scenario outbounds into a single `🚀 节点选择` group (Recommended). |
-| `white` | Domestic-first: Proxies only defined rules; everything else defaults to `DIRECT`.            |
-| `black` | Proxy-first: Directs only domestic rules; everything else defaults to proxies.               |
+`mode` defaults to `category` when the request carries at least one provider and to `solo` otherwise (`resolveMode` in `core/src/utils/config-target.ts`); an explicit `mode` always wins. `type` comes from an explicit param or from the User-Agent (`inferConfigTypeFromUserAgent`, case-insensitive, unknown → `mihomo`). There is no combined `type=mihomo-dual` form.
 
-| Rules      | Behavior                                                                                       |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| `category` | Aggregated category rule-sets (`category-ai-chat-!cn`, `category-media`, `category-dev`, etc.) |
-| `granular` | Fine-grained per-service rule-sets (`openai`, `twitter`, `spotify`, `github`, `steam`, etc.)   |
+### Where the mode is applied:
 
-### Request Target Resolution:
-
-- Explicit `type` takes precedence over User-Agent detection.
-- Without `type`, UA matching is case-insensitive: `clash`/`mihomo` -> `mihomo`, `stash` -> `stash`, `sing-box`/`singbox` -> `sing-box`.
-- Unknown UAs default to `mihomo`.
-- Legacy combined values such as `type=mihomo-dual` remain supported; new URLs must use `type=mihomo&mode=dual`.
+- `ROUTE_RULES_BY_MODE` (`core/src/utils/rules/route-rules.ts`) -> `ROUTE_RULES_SOLO` / `_CATEGORY` / `_GRANULAR`.
+- `resolveRouteRules(mode, availableGroups)` drops region rules with no matching node group, drops rules that restate `MATCH`, and collapses duplicate matcher+outbound pairs.
+- `getMihomoGroupDefinitions(mode)` / `getSingBoxGroupDefinitions(mode)` return `[]` for `solo`; otherwise they render scenario groups from `SCENARIO_GROUPS` or `GRANULAR_SCENARIO_GROUPS`.
+- `resolveFinalOutbound(mode, kernel)`: `solo` always ends at `🚀 节点选择`; `category`/`granular` end at `🐟 漏网之鱼` on mihomo and `🚀 节点选择` on sing-box.
 
 ### Single Subscription Optimization:
 
@@ -66,11 +58,21 @@ The system operates across 3 target kernels with 4 orchestration depth settings 
 
 ### Builder Option Shape:
 
-- Both `BuildMihomoOptions` and `BuildSingBoxOptions` use a single `mode: ConfigMode` ('full'|'dual'|'white'|'black') discriminator field. Each builder derives `{ isWhite, isBlack, isDual }` booleans via `configModeFlags(mode)` internally — downstream functions receive these booleans for branch logic.
+- Both `BuildMihomoOptions` and `BuildSingBoxOptions` carry `mode: ConfigMode` (`'solo' | 'category' | 'granular'`). Group builders branch on `mode === "solo"`; nothing else needs a flag bundle.
 
 ---
 
 ## 3. Core Principles & Platform Specifics
+
+### Config syntax baseline (latest stable)
+
+Generated configs use only current syntax; no legacy compatibility paths.
+
+- **mihomo** (v1.19.x): rule-set providers only (`format: mrs`, `behavior: domain|ipcidr`) — no `geodata-mode`/`geox-url`, no `GEOSITE`/`GEOIP` rules. DNS uses `nameserver-policy` with `rule-set:` keys, `proxy-server-nameserver` (required by `respect-rules`), `direct-nameserver` + `direct-nameserver-follow-policy`. TUN uses `stack: mips` and `route-exclude-address` (the old `inet4-route-address-exclude` spelling was a silent no-op). Snell keeps `userkey` (v6, v1.19.35+).
+- **stash**: same rule-set plan, no geo url block, no mihomo-only DNS switches (`enable`/`listen`/`enhanced-mode`) and no `profile:`; provider auth header is `headers:` (plural); providers use `benchmark-url`/`benchmark-timeout`. Stash has no CLI validator, so `tests/stash/kernel.test.ts` asserts shape instead of running a binary.
+- **sing-box** (v1.14+): new-format DNS servers (`type`/`server`), `dns.timeout`, every route rule carries an explicit `action`, `route.default_domain_resolver` with `strategy`, `http_client` on remote rule-sets, and the 1.14 `tag`-array + `{tag}` URL template that collapses the stock rule-sets into one object per kind. Wireguard is endpoint-only.
+
+Known protocol gaps (deliberately not implemented): `ssh`, `sudoku`, `shadowquic`, `zerotier`, `gost-relay`, `openvpn` (mihomo); `ssh`, `openvpn-client`, `openconnect` (sing-box); `ssr`, `hysteria` v1 (mihomo + stash).
 
 ### Engineering Principles:
 
@@ -90,9 +92,10 @@ The system operates across 3 target kernels with 4 orchestration depth settings 
 - **Stash / Mihomo**: Templates reside in `core/templates/` (YAML based).
 - **sing-box**: Configurations are generated programmatically (TS object) in `core/src/utils/sing-box/`. Targets **sing-box v1.14+** (enables `snell`/`naive`/`shadowtls` outbounds; `juicity` is NOT supported by sing-box — stash-only). `wireguard` is NOT emitted as a sing-box outbound — sing-box 1.11+ deprecated the WireGuard outbound (removed in 1.13+), migrating it to the Endpoint system; use `toSingBoxEndpoint` for wireguard instead. Supports `isMinimal` (removes extra group tabs to fit 50MB extension limits) and automatic `.srs` rule-set mapping. gRPC transport no longer emits `multi_mode` (dropped in sing-box v1.14+, auto-detected). h2 network folds to `{type:"http"}` transport (one-way forward, no strict round-trip). Decoder is strict, so field names/values must be exact: ws uses `early_data_header_name`; hy2 `server_ports` entries use `start:end`; tuic emits either `udp_relay_mode` or `udp_over_stream` (never both); the socks outbound has no `tls`; snell accepts only `version` 4 or 6; naive accepts only `server_name`/`certificate`/`ech` inside `tls`.
 - **GeoX Rules**: Native `GEOSITE` / `GEOIP` preferred. Explicitly keep `cn-ip` and `private-ip` with `no-resolve` on to prevent DNS leaks.
-- **Supported Proxy Protocols** (kernel matrix, 18 total):
+- **Supported Proxy Protocols** (kernel matrix, 19 total):
   - mihomo+stash+sing-box (outbound): `vmess`/`vless`/`ss`/`trojan`/`hysteria2`/`tuic`/`socks`/`http`/`anytls`/`snell`.
   - mihomo+stash only (not sing-box outbound): `wireguard` (sing-box v1.14+ migrated to Endpoint), `tailscale`, `trusttunnel`, `masque`, `mieru`.
+  - mihomo only: `easytier` (mesh VPN, v1.19.31+; `easytier://easytier?network-name=…&peers=…`).
   - sing-box-only: `naive`, `shadowtls`.
   - stash-only: `juicity`.
   - URI schemes invented for protocols lacking official specs: `snell://`, `masque://`, `mieru://`, `trusttunnel://`, `shadowtls://`, `juicity://`, `naive+https://`/`naive+quic://`.
@@ -142,13 +145,14 @@ The system operates across 3 target kernels with 4 orchestration depth settings 
 ## 5. Key File Locations
 
 - **Backend entry**: `core/[[path]].ts` (Hono app + Pages Function `onRequest`).
-- **Request routing** (`src/server.ts`): `/api/*` and `/s/*` → Hono; `/` **with** query params → Hono (config renderer); **file-like paths** (has an extension, or `/assets/*`) → Cloudflare Assets; everything else → TanStack SSR. Assets must never be consulted for route paths: `[assets].html_handling = "none"` in `wrangler.toml` keeps `/ip.html` canonical, and the worker 308-redirects legacy `/ip` → `/ip.html` (`TOOL_PAGES`). Forwarding Assets' trailing-slash 3xx for routes used to ping-pong with the router and hang prerendering.
+- **Request routing** (`src/server.ts`): `/api/*` and `/s/*` → Hono; `/` **with** query params → Hono (config renderer); **file-like paths** (has an extension, or `/assets/*`) → Cloudflare Assets; everything else → TanStack SSR. Assets must never be consulted for route paths: `[assets].html_handling = "none"` in `wrangler.toml` keeps `/ip.html` canonical, and every nav link points at the `.html` form. Forwarding Assets' trailing-slash 3xx for routes used to ping-pong with the router and hang prerendering.
 - **Router** (`src/router.tsx`): `getRouter()` **creates a new router per request** — a module-level singleton leaked match/redirect state across SSR requests (one canonicalising redirect made later not-found requests redirect instead of 404). `defaultNotFoundComponent` renders `src/components/layout/NotFound.tsx`.
 - **Worker entry**: `src/server.ts` (routes to Hono app or TanStack Start handler).
-- **Types/Schemas**: `core/src/types.ts` (valibot schemas for 18 protocols + `RequestParamsSchema`), `core/src/env.ts` (`EdgeEnv` bindings).
+- **Types/Schemas**: `core/src/types.ts` (valibot schemas for 19 protocols + `RequestParamsSchema`), `core/src/env.ts` (`EdgeEnv` bindings).
 - **Protocol support matrix**: `core/src/utils/protocol-registry.ts`.
 - **Field rewrite rules**: `core/src/utils/kernel-field-tables.ts`.
 - **Frontend protocol warnings**: `src/lib/protocol-support.ts`.
+- **Sub-Store script**: `scripts/build-substore.ts` bundles `core/src/utils/substore.ts` + the same rule/group sources into `substore/edge.js` (repo root, outside `public/` so no Worker request is spent serving it; Sub-Store loads it from GitHub raw); the glue lives in `scripts/substore/operator.js` and reads `mode`/`kernel`/`secret`/`collection`/`gh_proxy` from `$arguments` or the output link. Rebuild with `pnpm build:substore` after changing rules.
 - **Short-link console**: `src/app/links.tsx` (page) + `src/lib/links.ts` (storage/API contract).
 - **Shared layout**: `src/components/layout/SiteNav.tsx`, `SiteFooter.tsx`, `SectionHead.tsx`.
 - **Standalone tool pages**: `public/{ip,dns,webrtc,claude,tools}.html` + `public/tools.css`.

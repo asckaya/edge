@@ -1,6 +1,5 @@
-import type { ConfigRules } from "../../types";
-import { GRANULAR_SCENARIO_GROUPS } from "../rules/route-rules";
-import { GROUP_TAGS, PROXY_SELECTOR_TAG, SCENARIO_GROUPS } from "../shared-constants";
+import type { ConfigMode } from "../../types";
+import { GROUP_TAGS } from "../shared-constants";
 import { getSingBoxGroupDefinitions } from "./definitions";
 import {
 	buildGroupChoices,
@@ -29,28 +28,34 @@ export function buildOutbounds(
 	providerSelectors: ProviderSelector[],
 	selfHostedNodeTags: string[],
 	tailscaleNodeTags: string[],
-	isWhite = false,
-	isBlack = false,
-	isDual = false,
-	rulesMode: ConfigRules = "category",
+	mode: ConfigMode,
 ): Record<string, unknown>[] {
+	const isSolo = mode === "solo";
 	const nodeOutbounds = taggedNodes
 		.map((tn) => toSingBoxOutbound(tn.node, tn.tag))
 		.filter((o): o is Record<string, unknown> => o !== null);
 	const regionGroups = buildRegionGroups(taggedNodes);
+	const regionTags = new Set(regionGroups.map((r) => r.tag));
 	const allNodeTags = taggedNodes.map((tn) => tn.tag);
+
+	// Same pruning rule as mihomo: a source-bucket group only exists when there
+	// is more than one source, otherwise "Self-Hosted" is an empty hop.
+	const hasProviders = providerSelectors.length > 0;
+	const includeSelfHosted = hasProviders && selfHostedNodeTags.length > 0;
+
 	const { mainChoices, proxyChoices, downloadChoices } = buildGroupChoices(
 		providerSelectors,
 		regionGroups,
 		selfHostedNodeTags,
 		tailscaleNodeTags,
 		allNodeTags,
+		{ includeSelfHosted, includeDownload: !isSolo },
 	);
 	const downloadDefault =
 		downloadChoices.find((t) => t !== SINGBOX_DIRECT_TAG) || SINGBOX_DIRECT_TAG;
 
 	const selectorOutbounds: Record<string, unknown>[] = [
-		buildSelector(PROXY_SELECTOR_TAG, mainChoices, AUTO_SELECT_TAG),
+		buildSelector(GROUP_TAGS.PROXY, mainChoices, AUTO_SELECT_TAG),
 		buildUrlTest(AUTO_SELECT_TAG, allNodeTags),
 	];
 
@@ -62,34 +67,30 @@ export function buildOutbounds(
 
 	selectorOutbounds.push(...regionGroups.map((r) => buildUrlTest(r.tag, r.nodeTags)));
 
-	let groups = getSingBoxGroupDefinitions(rulesMode);
-	if (isDual || isWhite || isBlack) {
-		const scenarioSet = new Set(
-			rulesMode === "granular" ? GRANULAR_SCENARIO_GROUPS : SCENARIO_GROUPS,
-		);
-		groups = groups.filter((g) => !scenarioSet.has(g.tag));
-	}
-
-	for (const g of groups) {
-		const outbounds = buildGroupOutbounds(g.layout, proxyChoices);
+	for (const g of getSingBoxGroupDefinitions(mode)) {
+		const outbounds = buildGroupOutbounds(g.layout, proxyChoices, regionTags);
 		const def =
 			g.layout === "block-first"
 				? GROUP_TAGS.AD_BLOCK
 				: g.layout.startsWith("direct")
 					? SINGBOX_DIRECT_TAG
-					: PROXY_SELECTOR_TAG;
+					: GROUP_TAGS.PROXY;
 		selectorOutbounds.push(buildSelector(g.tag, outbounds, def));
 	}
 
-	selectorOutbounds.push(buildSelector(DOWNLOAD_SELECTOR_TAG, downloadChoices, downloadDefault));
-	if (selfHostedNodeTags.length > 0)
+	if (!isSolo) {
+		selectorOutbounds.push(buildSelector(DOWNLOAD_SELECTOR_TAG, downloadChoices, downloadDefault));
+	}
+	if (includeSelfHosted) {
 		selectorOutbounds.push(
 			buildSelector(SELF_HOSTED_GROUP_TAG, selfHostedNodeTags, selfHostedNodeTags[0]),
 		);
-	if (tailscaleNodeTags.length > 0)
+	}
+	if (tailscaleNodeTags.length > 0) {
 		selectorOutbounds.push(
 			buildSelector(TAILSCALE_GROUP_TAG, tailscaleNodeTags, tailscaleNodeTags[0]),
 		);
+	}
 
 	return [
 		{ type: "direct", tag: SINGBOX_DIRECT_TAG },

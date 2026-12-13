@@ -1,7 +1,5 @@
 import type { GeoXCategory } from "./types";
 
-const geoipTags = (cat: GeoXCategory): string[] => (cat.geoip ?? []).map((t) => `${t}-ip`);
-
 export const GEOX_CATEGORIES_CATEGORY = {
 	ADVERTISING: {
 		geosite: ["category-ads-all", "adblockfilters"],
@@ -187,11 +185,11 @@ export const GEOX_CATEGORIES_GRANULAR = {
 	},
 	MEDIA: {
 		geosite: [
+			"hulu",
 			"youtube",
 			"netflix",
 			"disney",
 			"hbo",
-			"hulu",
 			"primevideo",
 			"apple-tvplus",
 			"spotify",
@@ -200,7 +198,7 @@ export const GEOX_CATEGORIES_GRANULAR = {
 			"discoveryplus",
 			"bilibili@!cn",
 			"iqiyi@!cn",
-			"tencent",
+			"tencent@!cn",
 		],
 		geoip: ["netflix", "google"],
 	},
@@ -211,7 +209,7 @@ export const GEOX_CATEGORIES_GRANULAR = {
 		geosite: ["bahamut", "kktv", "catchplay"],
 	},
 	HK_SERVICES: {
-		geosite: ["tvb", "mytvsuper", "viu"],
+		geosite: ["mytvsuper", "tvb", "viu"],
 	},
 	UK_SERVICES: {
 		geosite: ["bbc"],
@@ -295,20 +293,7 @@ export const GEOX_CATEGORIES_GRANULAR = {
 		geosite: ["sciencedirect", "springer", "ieee"],
 	},
 	CN: {
-		geosite: [
-			"cn",
-			"apple-cn",
-			"microsoft@cn",
-			"baidu",
-			"alibaba",
-			"tencent",
-			"bytedance",
-			"bilibili",
-			"jd",
-			"sina",
-			"zhihu",
-			"netease",
-		],
+		geosite: ["cn", "apple-cn", "microsoft@cn"],
 		geoip: ["cn"],
 	},
 	NON_CN: {
@@ -342,81 +327,6 @@ export const GEOX_CATEGORIES_GRANULAR = {
 } satisfies Record<string, GeoXCategory>;
 
 export const GEOX_CATEGORIES = GEOX_CATEGORIES_CATEGORY;
-
-/**
- * Deriving mode-specific allowed tag lists from categories.
- * This ensures consistency and makes it easy to add/remove entire service blocks.
- */
-
-export const GEOX_ALLOWED_WHITE = [
-	...GEOX_CATEGORIES.ADVERTISING.geosite.map((t) => (t === "category-ads-all" ? "advertising" : t)),
-	...GEOX_CATEGORIES.PRIVATE.geosite,
-	...geoipTags(GEOX_CATEGORIES.PRIVATE),
-	...GEOX_CATEGORIES.CN.geosite,
-	...geoipTags(GEOX_CATEGORIES.CN),
-	"win-update",
-	"category-antivirus",
-	"category-netdisk-cn",
-	"category-scholar-cn",
-	"category-bank-cn",
-];
-
-export const GEOX_ALLOWED_WHITE_GRANULAR = [
-	...GEOX_CATEGORIES_GRANULAR.ADVERTISING.geosite,
-	...GEOX_CATEGORIES_GRANULAR.PRIVATE.geosite,
-	...geoipTags(GEOX_CATEGORIES_GRANULAR.PRIVATE),
-	...GEOX_CATEGORIES_GRANULAR.CN.geosite,
-	...geoipTags(GEOX_CATEGORIES_GRANULAR.CN),
-	"win-update",
-];
-
-export const GEOX_ALLOWED_BLACK = [
-	...GEOX_CATEGORIES.ADVERTISING.geosite.map((t) => (t === "category-ads-all" ? "advertising" : t)),
-	...GEOX_CATEGORIES.PRIVATE.geosite,
-	...geoipTags(GEOX_CATEGORIES.PRIVATE),
-	...GEOX_CATEGORIES.AI.geosite,
-	...GEOX_CATEGORIES.MEDIA.geosite,
-	...geoipTags(GEOX_CATEGORIES.MEDIA),
-	...GEOX_CATEGORIES.JP_SERVICES.geosite,
-	...GEOX_CATEGORIES.TW_SERVICES.geosite,
-	...GEOX_CATEGORIES.HK_SERVICES.geosite,
-	...GEOX_CATEGORIES.UK_SERVICES.geosite,
-	...GEOX_CATEGORIES.EMBY.geosite,
-	...geoipTags(GEOX_CATEGORIES.EMBY),
-	...GEOX_CATEGORIES.COMMUNICATION.geosite,
-	...geoipTags(GEOX_CATEGORIES.COMMUNICATION),
-	...GEOX_CATEGORIES.SOCIAL.geosite,
-	...GEOX_CATEGORIES.DEV.geosite,
-	...GEOX_CATEGORIES.GAMES.geosite,
-	...GEOX_CATEGORIES.SCHOLAR.geosite,
-	...GEOX_CATEGORIES.PRODUCTIVITY.geosite,
-	...GEOX_CATEGORIES.CLOUD.geosite,
-	...GEOX_CATEGORIES.NON_CN.geosite,
-];
-
-export const GEOX_ALLOWED_BLACK_GRANULAR = [
-	...GEOX_CATEGORIES_GRANULAR.ADVERTISING.geosite,
-	...GEOX_CATEGORIES_GRANULAR.PRIVATE.geosite,
-	...geoipTags(GEOX_CATEGORIES_GRANULAR.PRIVATE),
-	...GEOX_CATEGORIES_GRANULAR.AI.geosite,
-	...GEOX_CATEGORIES_GRANULAR.MEDIA.geosite,
-	...geoipTags(GEOX_CATEGORIES_GRANULAR.MEDIA),
-	...GEOX_CATEGORIES_GRANULAR.JP_SERVICES.geosite,
-	...GEOX_CATEGORIES_GRANULAR.TW_SERVICES.geosite,
-	...GEOX_CATEGORIES_GRANULAR.HK_SERVICES.geosite,
-	...GEOX_CATEGORIES_GRANULAR.UK_SERVICES.geosite,
-	...GEOX_CATEGORIES_GRANULAR.EMBY.geosite,
-	...geoipTags(GEOX_CATEGORIES_GRANULAR.EMBY),
-	...GEOX_CATEGORIES_GRANULAR.COMMUNICATION.geosite,
-	...geoipTags(GEOX_CATEGORIES_GRANULAR.COMMUNICATION),
-	...GEOX_CATEGORIES_GRANULAR.SOCIAL.geosite,
-	...GEOX_CATEGORIES_GRANULAR.DEV.geosite,
-	...GEOX_CATEGORIES_GRANULAR.GAMES.geosite,
-	...GEOX_CATEGORIES_GRANULAR.SCHOLAR.geosite,
-	...GEOX_CATEGORIES_GRANULAR.PRODUCTIVITY.geosite,
-	...GEOX_CATEGORIES_GRANULAR.CLOUD.geosite,
-	...GEOX_CATEGORIES_GRANULAR.NON_CN.geosite,
-];
 
 /**
  * Rule-sets that should bypass local DNS (routed to fakeip / remote DNS) due

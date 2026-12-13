@@ -53,7 +53,7 @@ pnpm short --slug <slug> --delete        # 删除
 1. 打开部署域名的根路径，例如 `https://edge.example.com/`。
 2. 填写一个或多个订阅名称和订阅链接。
 3. 选择目标内核：Mihomo、Stash 或 sing-box。
-4. 选择分流模式。日常使用推荐 `dual`。
+4. 选择分流模式。日常使用推荐 `category`。
 5. 点击生成，复制结果 URL。
 6. 将结果 URL 作为远程配置或订阅地址添加到对应客户端。
 
@@ -62,7 +62,7 @@ pnpm short --slug <slug> --delete        # 删除
 最小示例：
 
 ```text
-https://edge.example.com/?type=mihomo&mode=dual&Airport=https%3A%2F%2Fsub.example.com%2Fyour-token
+https://edge.example.com/?type=mihomo&mode=category&Airport=https%3A%2F%2Fsub.example.com%2Fyour-token
 ```
 
 把以下内容替换为自己的信息：
@@ -91,11 +91,12 @@ https://edge.example.com/?type=mihomo&mode=dual&Airport=https%3A%2F%2Fsub.exampl
 | 参数       | 是否必填 | 默认值                          | 说明                                                   |
 | ---------- | -------: | ------------------------------- | ------------------------------------------------------ |
 | `type`     |       否 | 自动识别，识别失败时为 `mihomo` | `mihomo`、`stash`、`sing-box`                          |
-| `mode`     |       否 | `full`                          | `full`、`dual`、`white`、`black`                       |
-| `rules`    |       否 | `category`                      | `category`（分类聚合）、`granular`（精细拆分）         |
+| `mode`     |       否 | `category`；无订阅时 `solo`     | `solo`、`category`、`granular`                         |
 | `secret`   |       否 | `edge-default`                  | 写入生成配置的外部控制密钥，不是转换接口的访问密码     |
 | `proxies`  |       否 | 空                              | 自建节点 URI；多个节点使用换行分隔并进行 URL 编码      |
 | `gh_proxy` |       否 | 空                              | GitHub 规则资源的镜像前缀，值必须是完整 HTTP/HTTPS URL |
+
+> **自建节点地区识别**：按节点名匹配地区分组并参与该组测速。`[SG] Tokyo-Hy2`、`SG-01`、`HongKong-02`、`🇯🇵 东京` 都能命中；美国写法为 `LAX`、`US`、`美国`（`LA` 不是别名）。命不中的节点不进地区分组，仍可在 `🚀 节点选择` 中直接选用。
 
 除上述保留参数外，其他合法的 HTTP/HTTPS 查询参数都会被视为订阅：
 
@@ -112,7 +113,7 @@ A-Z  a-z  0-9  _  中文
 不要把以下保留名称用作订阅名称：
 
 ```text
-type  mode  rules  secret  proxies  gh_proxy
+type  mode  secret  proxies  gh_proxy
 ```
 
 多个订阅名称不能重复。
@@ -140,38 +141,24 @@ type  mode  rules  secret  proxies  gh_proxy
 
 ## 分流模式
 
-| `mode`  | 行为                                                                                      | 适用场景                 |
-| ------- | ----------------------------------------------------------------------------------------- | ------------------------ |
-| `dual`  | 国外场景统一进入 `🚀 节点选择`，国内流量直连                                              | 推荐日常使用，策略组简洁 |
-| `full`  | AI、媒体、开发、锁区服务（日本/台湾/香港/英国等）分别使用独立策略组，默认对准对应地区节点 | 需要精细控制每类流量     |
-| `white` | 只代理已定义的国外规则，其余流量直连                                                      | 国内优先、省代理流量     |
-| `black` | 只直连已定义的国内规则，其余流量代理                                                      | 代理优先、覆盖范围更大   |
+| `mode`     | 行为                                                                                                | 适用场景                      |
+| ---------- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `solo`     | 不生成场景分组：国内/私有/BT/NTP 直连，广告拒绝，锁区站点走对应地区节点组，其余全部走 `🚀 节点选择` | 自建 2-3 个节点，想要极简配置 |
+| `category` | 27 个分类聚合策略组；未命中的流量进 `🐟 漏网之鱼`（mihomo）/ `🚀 节点选择`（sing-box）              | 默认推荐                      |
+| `granular` | 在分类基础上展开为逐服务策略组（OpenAI、Netflix、GitHub…）                                          | 需要给单个服务钉死出口        |
 
----
-
-## 规则粒度
-
-| `rules`    | 行为                                                                                 | 适用场景                                 |
-| ---------- | ------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `category` | 使用 `category-*` 分类聚合规则集（包含日本/台湾/香港/英国专属锁区分类）              | 默认模式，规则文件少、加载快、适合移动端 |
-| `granular` | 将各分类展开为独立服务规则集（如 DMM、TVer、巴哈姆特、TVB、BBC iPlayer、Spotify 等） | 适合发烧友需要针对具体服务独立指派策略组 |
-
-内核和模式是两个独立参数：
+默认值：请求带至少一个订阅时为 `category`，只有自建节点时为 `solo`；显式传入的 `mode` 总是优先。
 
 ```text
-?type=mihomo&mode=dual
+?type=mihomo&mode=category
 ```
-
-旧格式 `type=mihomo-dual` 仍兼容，但新链接应使用独立参数。
-
----
 
 ## 常用示例
 
-### 单订阅 + Mihomo + 推荐模式
+### 单订阅 + Mihomo + 分类模式
 
 ```text
-https://edge.example.com/?type=mihomo&mode=dual&MyAirport=https%3A%2F%2Fsub.example.com%2Ftoken
+https://edge.example.com/?type=mihomo&mode=category&MyAirport=https%3A%2F%2Fsub.example.com%2Ftoken
 ```
 
 单订阅时，Edge Engine 会省略冗余的机场选择组，节点会直接进入核心选择器和自动选择组。
@@ -179,34 +166,34 @@ https://edge.example.com/?type=mihomo&mode=dual&MyAirport=https%3A%2F%2Fsub.exam
 ### 多订阅合并
 
 ```text
-https://edge.example.com/?type=mihomo&mode=dual&AirportA=https%3A%2F%2Fa.example.com%2Fsub&AirportB=https%3A%2F%2Fb.example.com%2Fsub
+https://edge.example.com/?type=mihomo&mode=category&AirportA=https%3A%2F%2Fa.example.com%2Fsub&AirportB=https%3A%2F%2Fb.example.com%2Fsub
 ```
 
 多订阅时，每个订阅会拥有独立的机场选择组和自动选择组。
 
-### Stash 白名单模式
+### Stash 极简模式
 
 ```text
-https://edge.example.com/?type=stash&mode=white&iPhone=https%3A%2F%2Fsub.example.com%2Ftoken
+https://edge.example.com/?type=stash&mode=solo&iPhone=https%3A%2F%2Fsub.example.com%2Ftoken
 ```
 
-### sing-box 黑名单模式
+### sing-box 逐服务模式
 
 ```text
-https://edge.example.com/?type=sing-box&mode=black&Main=https%3A%2F%2Fsub.example.com%2Ftoken
+https://edge.example.com/?type=sing-box&mode=granular&Main=https%3A%2F%2Fsub.example.com%2Ftoken
 ```
 
 ### 注入自建节点
 
 ```text
-https://edge.example.com/?type=mihomo&mode=dual&proxies=vless%3A%2F%2FUUID%40node.example.com%3A443%3Fsecurity%3Dtls%23MyNode
+https://edge.example.com/?type=mihomo&mode=solo&proxies=vless%3A%2F%2FUUID%40node.example.com%3A443%3Fsecurity%3Dtls%23MyNode
 ```
 
 支持的节点协议包括：
 
 ```text
 vless  vmess  ss  trojan  hysteria2  tuic  anytls
-wireguard  tailscale  socks  http  snell
+wireguard  tailscale  socks  http  snell  easytier
 juicity  naive  masque  mieru  trusttunnel  shadowtls
 ```
 
@@ -216,10 +203,16 @@ juicity  naive  masque  mieru  trusttunnel  shadowtls
 | ------------------------------------------------------------------------------ | :----: | :---: | :----------: |
 | vmess / vless / ss / trojan / hysteria2 / tuic / anytls / socks / http / snell |   ✓    |   ✓   | ✓ (outbound) |
 | wireguard / tailscale                                                          |   ✓    |   ✓   | ✓ (endpoint) |
-| trusttunnel                                                                    |   ✓    |   ✓   |      ✗       |
-| masque / mieru                                                                 |   ✓    |   ✗   |      ✗       |
+| masque / mieru / trusttunnel                                                   |   ✓    |   ✓   |      ✗       |
+| easytier                                                                       |   ✓    |   ✗   |      ✗       |
 | juicity                                                                        |   ✗    |   ✓   |      ✗       |
 | naive / shadowtls                                                              |   ✗    |   ✗   |      ✓       |
+
+`easytier` 没有服务器地址，用自造 URI 表达网状网络：
+
+```text
+easytier://easytier?network-name=<网络名>&network-secret=<密钥>&peers=tcp://1.2.3.4:11010&ipv4=10.144.0.1/24#EasyTier
+```
 
 机场订阅和 `proxies` 可以同时使用。
 
@@ -236,6 +229,33 @@ hysteria2://...
 
 ---
 
+## Sub-Store 集成
+
+不想自己拼 URL，或者已经在用 Sub-Store 管订阅时，用同一套规则在 Sub-Store 里出完整配置。
+
+脚本地址（GitHub raw，不带 Worker 请求）：
+
+```text
+https://raw.githubusercontent.com/asckaya/edge/main/substore/edge.js
+```
+
+1. Sub-Store 前端 → **文件** → 新建：
+   - 名称 `edge`，类型 **普通文件**，内容随便写一行占位（会被脚本覆盖）
+   - 处理操作 → **脚本操作** → 脚本填上面的 raw 链接
+   - 脚本参数：
+
+     ```text
+     collection=机场&kernel=mihomo&mode=category&secret=your-secret
+     ```
+
+2. 保存后打开 `/api/file/edge`，拿到的是完整配置；把它填进客户端。
+
+参数：`collection=`（组合订阅名）或 `subscription=`（单条订阅名）、`kernel=mihomo|stash|sing-box`、`mode=solo|category|granular`、`secret=`、`gh_proxy=`。输出链接可临时覆盖，例如 `/api/file/edge?kernel=sing-box&mode=solo`。
+
+节点全部来自 Sub-Store 的合并结果，因此按「自建节点」处理：地区分组、三种分流形状、规则剪枝全部保留，只省略按机场划分的选择器分组。
+
+规则、策略组和三内核字段表由 `core/` 同一份源码打包，改了规则后重新跑 `pnpm build:substore` 并提交 `substore/edge.js`。脚本放在仓库根目录而不是 `public/`：本站设置了 `run_worker_first`，放在 `public/` 的每个资源请求都会进 Worker 计费。
+
 ## URL 编码
 
 订阅链接和节点 URI 经常包含 `?`、`&`、`#`、`=` 等字符，必须作为一个完整参数值进行 URL 编码，否则会被错误拆成多个查询参数。
@@ -247,7 +267,7 @@ const baseUrl = "https://edge.example.com/";
 const url = new URL(baseUrl);
 
 url.searchParams.set("type", "mihomo");
-url.searchParams.set("mode", "dual");
+url.searchParams.set("mode", "category");
 url.searchParams.set("Airport", "https://sub.example.com/path?token=abc&flag=1");
 
 console.log(url.toString());
@@ -261,7 +281,7 @@ from urllib.parse import urlencode
 base_url = "https://edge.example.com/"
 params = {
     "type": "mihomo",
-    "mode": "dual",
+    "mode": "category",
     "Airport": "https://sub.example.com/path?token=abc&flag=1",
 }
 
@@ -279,8 +299,8 @@ print(base_url + "?" + urlencode(params))
 1. 必须获得部署根地址 `base_url`。
 2. 至少获得一个订阅 URL 或一个自建节点 URI。
 3. 未指定内核时使用 `mihomo`。
-4. 未指定模式时优先推荐 `dual`；只有用户明确需要精细策略组时才使用 `full`。
-5. 使用独立的 `type` 和 `mode` 参数，不生成旧式组合参数。
+4. 未指定模式时用 `category`；只有自建节点时不传 `mode`（默认 `solo`）；需要逐服务策略组时用 `granular`。
+5. `type` 与 `mode` 是两个独立参数，不存在组合写法。
 6. 使用 `URLSearchParams` 等标准工具编码参数，不手工拼接未编码的订阅 URL。
 7. 不修改订阅 URL、Token、UUID、密码或节点 URI。
 8. 不把保留参数名用作订阅名称。
@@ -300,11 +320,11 @@ required_source:
     - named_subscription_query_parameter
     - proxies
 types: [mihomo, stash, sing-box]
-modes: [full, dual, white, black]
-recommended_mode: dual
+modes: [solo, category, granular]
+recommended_mode: category
 defaults:
   type: mihomo
-  mode: full
+  mode: category
   secret: edge-default
 reserved_query_keys: [type, mode, secret, proxies, gh_proxy]
 subscription_value_protocols: [http, https]
@@ -319,7 +339,7 @@ outputs:
 ```text
 部署地址：<BASE_URL>
 目标内核：mihomo | stash | sing-box
-分流模式：dual | full | white | black
+分流模式：solo | category | granular
 订阅：<NAME>=<URL>
 自建节点：<可选，多行 URI>
 GitHub 镜像：<可选>
@@ -370,7 +390,7 @@ GitHub 镜像：<可选>
 - [ ] 部署地址正确并使用 HTTPS
 - [ ] 至少有一个订阅或自建节点
 - [ ] `type` 与客户端匹配
-- [ ] `mode` 符合预期，日常优先 `dual`
+- [ ] `mode` 符合预期，日常优先 `category`
 - [ ] 订阅名称不重复且未使用保留名称
 - [ ] 所有参数值均已正确 URL 编码
 - [ ] 没有把包含敏感信息的完整 URL 公开分享

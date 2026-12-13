@@ -90,19 +90,14 @@ export function renderMihomoRuleProviders(
 ): string {
 	let yaml = "rule-providers:\n";
 
-	// mihomo footer references fake-ip-filter via `rule-set:fake-ip-filter` and
-	// needs the rule-provider definition. The stash footer uses an inline
-	// hardcoded fake-ip-filter list instead, so emitting the provider would
-	// leave an unreferenced definition in the stash config.
-	if (!isStash) {
-		yaml += `  fake-ip-filter:
-    type: http
-    behavior: domain
+	// Both footers reference `rule-set:fake-ip-filter` from `fake-ip-filter`.
+	// Stash rule-providers have no `type` key.
+	yaml += `  fake-ip-filter:
+${isStash ? "" : "    type: http\n"}    behavior: domain
     format: text
     interval: 86400
     url: "https://testingcf.jsdelivr.net/gh/juewuy/ShellCrash@dev/public/fake_ip_filter.list"
     path: ./ruleset/fake_ip_filter.list\n`;
-	}
 
 	definitions.forEach((d) => {
 		if (d.tag === "fake-ip-filter") return;
@@ -126,8 +121,7 @@ export function renderMihomoRuleProviders(
 		url = applyGithubProxy(url, ghProxy);
 
 		yaml += `  ${d.tag}:
-    type: http
-    behavior: ${behavior}
+${isStash ? "" : "    type: http\n"}    behavior: ${behavior}
     format: ${format}
     interval: 86400
     url: "${url}"

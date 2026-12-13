@@ -3,7 +3,7 @@ import {
 	DNS_LOCAL_SERVER,
 	DNS_REMOTE_SERVER,
 	FAKE_IP_RANGE_SINGBOX,
-	PROXY_SELECTOR_TAG,
+	GROUP_TAGS,
 } from "../shared-constants";
 import { FAKEIP_DNS_TAG, LOCAL_DNS_TAG, REMOTE_DNS_TAG } from "./types";
 
@@ -20,7 +20,7 @@ export function buildDns(tailscaleNodeName?: string): Record<string, unknown> {
 				type: "https",
 				tag: REMOTE_DNS_TAG,
 				server: DNS_REMOTE_SERVER,
-				detour: PROXY_SELECTOR_TAG,
+				detour: GROUP_TAGS.PROXY,
 			},
 			{
 				type: "fakeip",
@@ -50,6 +50,7 @@ export function buildDns(tailscaleNodeName?: string): Record<string, unknown> {
 		],
 		final: LOCAL_DNS_TAG,
 		strategy: "ipv4_only",
+		timeout: "10s",
 		reverse_mapping: true,
 		optimistic: {
 			enabled: true,

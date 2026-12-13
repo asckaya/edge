@@ -45,22 +45,17 @@ const providerSelectors: ProviderSelector[] = [
 	},
 ];
 
-function getGroupTags(isWhite = false, isBlack = false, isDual = false): string[] {
-	return buildOutbounds(taggedNodes, providerSelectors, [], [], isWhite, isBlack, isDual)
+function getGroupTags(mode: "solo" | "category" | "granular"): string[] {
+	return buildOutbounds(taggedNodes, providerSelectors, [], [], mode)
 		.filter((outbound) => outbound.type === "selector" || outbound.type === "urltest")
 		.map((outbound) => String(outbound.tag));
 }
 
 describe("sing-box outbound group ordering", () => {
-	test.each([
-		["full", false, false, false],
-		["dual", false, false, true],
-		["white", true, false, false],
-		["black", false, true, false],
-	] as const)(
-		"places provider selectors before region and scenario groups in %s mode",
-		(_mode, isWhite, isBlack, isDual) => {
-			expect(getGroupTags(isWhite, isBlack, isDual).slice(0, 8)).toEqual([
+	test.each(["solo", "category", "granular"] as const)(
+		"places provider selectors before region groups in %s mode",
+		(mode) => {
+			expect(getGroupTags(mode).slice(0, 8)).toEqual([
 				"🚀 节点选择",
 				"♻️ 自动选择",
 				"📡 Airport A",
@@ -110,6 +105,7 @@ describe("sing-box wireguard endpoint migration", () => {
 			secret: "s",
 			subscriptions: [],
 			customNodes: [wgNode],
+			mode: "category",
 		});
 
 		const endpoints = config.endpoints as unknown[];
