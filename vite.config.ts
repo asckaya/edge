@@ -35,7 +35,7 @@ export default defineConfig({
 	},
 	lint: {
 		// Bundled Sub-Store artifact: generated, minified, not linted.
-		ignorePatterns: ["public/substore/**"],
+		ignorePatterns: ["substore/**"],
 		options: {
 			typeAware: true,
 		},

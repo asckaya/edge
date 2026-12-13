@@ -292,8 +292,8 @@ function HomeComponent() {
 
 					<p className="mt-5 max-w-[54ch] text-[12.5px] leading-[1.9] text-mute md:text-[13px]">
 						{zh
-							? "远程订阅、自建节点、分流模式与规则粒度全部汇入一次请求，实时生成可直接导入客户端的完整配置 —— 运行在 Cloudflare 边缘节点。"
-							: "Remote providers, custom nodes, routing depth and rule granularity resolve in a single request — a complete client-ready config, rendered at the Cloudflare edge."}
+							? "远程订阅、自建节点与分流形状全部汇入一次请求，实时生成可直接导入客户端的完整配置 —— 运行在 Cloudflare 边缘节点。"
+							: "Remote providers, custom nodes and one routing shape resolve in a single request — a complete client-ready config, rendered at the Cloudflare edge."}
 					</p>
 
 					<div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">

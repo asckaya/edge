@@ -3,6 +3,7 @@ import { cac } from "cac";
 import pc from "picocolors";
 import YAML from "yaml";
 import { buildTargetUrl } from "./lib/build-target-url";
+import { validateTarget } from "./lib/validate-target";
 
 const cli = cac("gen-short");
 
@@ -14,6 +15,7 @@ cli
 	)
 	.option("--access-key <key>", "Access key required to use this slug. Omit for public short link.")
 	.option("--ttl <seconds>", "Expiration in seconds (60-31536000). Omit for permanent.")
+	.option("--mode <mode>", "Pin a routing shape in the stored target (solo|category|granular)")
 	.option("--config <file>", "Path to proxy.yaml", { default: "proxy.yaml" })
 	.option("--gh-proxy <url>", "GitHub proxy URL override")
 	.option("--dry-run", "Print the API request without sending it", { default: false })
@@ -75,11 +77,18 @@ cli
 		}
 
 		// ---------- Build target URL ----------
-		const { url: targetUrl } = buildTargetUrl({
+		const { url: baseTargetUrl } = buildTargetUrl({
 			configFile: options.config,
 			ghProxy: options.ghProxy ?? undefined,
 		});
-		console.log(pc.gray(`ℹ Target URL (kernel-agnostic):`));
+		// Without --mode the target stays shape-agnostic so one slug serves every
+		// mode via access-time query params; --mode pins it for a dedicated link.
+		const targetUrl = options.mode
+			? `${baseTargetUrl}&mode=${validateTarget(options.type ?? "mihomo", options.mode).configMode}`
+			: baseTargetUrl;
+		console.log(
+			pc.gray(`ℹ Target URL (${options.mode ? `mode=${options.mode}` : "kernel-agnostic"}):`),
+		);
 		console.log(pc.gray(`  ${targetUrl.slice(0, 100)}${targetUrl.length > 100 ? "…" : ""}`));
 
 		// ---------- Validate custom slug requirements ----------

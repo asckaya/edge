@@ -119,7 +119,7 @@ export default function ActionBox({
 		setShortenError(null);
 		try {
 			// Strip type from the stored target so the short link is kernel-agnostic (resolved via UA).
-			// Preserve mode so user's routing depth selection (dual/white/black) is retained.
+			// Keep `mode` so the link pins the shape the user picked.
 			const strippedUrl = new URL(resultUrl);
 			strippedUrl.searchParams.delete("type");
 
