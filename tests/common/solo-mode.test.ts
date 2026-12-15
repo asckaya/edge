@@ -182,6 +182,32 @@ describe("solo mode", () => {
 		expect(yaml).not.toContain("🐟 漏网之鱼");
 	});
 
+	test("system updates, Apple services and domestic sets stay direct", () => {
+		const rules = resolveRouteRules("solo", new Set(["🇸🇬 新加坡节点"]));
+		const directSets = [
+			"apple-cn",
+			"apple-update",
+			"microsoft@cn",
+			"win-update",
+			"steam@cn",
+			"category-ntp",
+			"category-antivirus",
+			"category-games@cn",
+			"category-ecommerce@cn",
+			"geolocation-cn",
+			"apple",
+			"icloud",
+		];
+		for (const tag of directSets) {
+			const rule = rules.find((entry) => entry.rule_set === tag);
+			expect(rule?.outbound, tag).toBe(GROUP_TAGS.DIRECT);
+		}
+		const tvplus = rules.find((entry) => entry.rule_set === "apple-tvplus");
+		const apple = rules.find((entry) => entry.rule_set === "apple");
+		expect(tvplus?.outbound).toBe(GROUP_TAGS.PROXY);
+		expect(tvplus && apple && rules.indexOf(tvplus) < rules.indexOf(apple)).toBe(true);
+	});
+
 	test("an explicit mode is never overridden", async () => {
 		const params = new URLSearchParams({ type: "mihomo", mode: "category" });
 		params.set("proxies", "hysteria2://p@sg.example.com:18443#%5BSG%5D%20SG-Hy2");
@@ -308,13 +334,20 @@ describe("rule plan invariants", () => {
 	});
 
 	test.each(["solo", "category", "granular"] as const)(
-		"%s never routes a rule to its own fallback",
+		"%s never routes a rule to its own fallback unless a later rule overrides it",
 		(mode) => {
 			const fallback = resolveFinalOutbound(mode, "mihomo");
-			for (const rule of resolveRouteRules(mode)) {
-				if (rule.action !== "route" || !rule.outbound) continue;
-				expect(rule.outbound).not.toBe(fallback);
-			}
+			const rules = resolveRouteRules(mode);
+			rules.forEach((rule, index) => {
+				if (rule.action !== "route" || rule.outbound !== fallback) return;
+				const overriddenLater = rules
+					.slice(index + 1)
+					.some(
+						(later) =>
+							later.action === "route" && Boolean(later.outbound) && later.outbound !== fallback,
+					);
+				expect(overriddenLater).toBe(true);
+			});
 		},
 	);
 

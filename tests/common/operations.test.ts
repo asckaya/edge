@@ -56,12 +56,20 @@ describe("resolveRouteRules", () => {
 		expect(rules.some((rule) => rule.rule_set === "bahamut")).toBe(false);
 	});
 
-	test("drops rules that only restate the final outbound", () => {
+	test("drops rules that only restate the final outbound unless a later rule overrides them", () => {
 		for (const mode of ["solo", "category", "granular"] as const) {
 			const fallback = resolveFinalOutbound(mode, "mihomo");
-			for (const rule of resolveRouteRules(mode, ALL_REGIONS)) {
-				if (rule.action === "route" && rule.outbound) expect(rule.outbound).not.toBe(fallback);
-			}
+			const rules = resolveRouteRules(mode, ALL_REGIONS);
+			rules.forEach((rule, index) => {
+				if (rule.action !== "route" || rule.outbound !== fallback) return;
+				const overriddenLater = rules
+					.slice(index + 1)
+					.some(
+						(later) =>
+							later.action === "route" && Boolean(later.outbound) && later.outbound !== fallback,
+					);
+				expect(overriddenLater).toBe(true);
+			});
 		}
 	});
 

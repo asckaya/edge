@@ -100,6 +100,7 @@ export const GEOX_CATEGORIES_CATEGORY = {
 			"geolocation-cn",
 			"cn",
 			"apple-cn",
+			"apple-update",
 			"microsoft@cn",
 			"category-netdisk-cn",
 			"category-ecommerce@cn",
@@ -293,7 +294,7 @@ export const GEOX_CATEGORIES_GRANULAR = {
 		geosite: ["sciencedirect", "springer", "ieee"],
 	},
 	CN: {
-		geosite: ["cn", "apple-cn", "microsoft@cn"],
+		geosite: ["cn", "apple-cn", "apple-update", "microsoft@cn"],
 		geoip: ["cn"],
 	},
 	NON_CN: {

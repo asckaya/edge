@@ -32,11 +32,13 @@ describe("Sing-box Kernel - Versions", () => {
 		);
 		const json = (await res.json()) as {
 			outbounds: Array<{ tag: string }>;
-			route: { rules: Array<{ outbound?: string }>; final: string };
+			route: { rules: Array<{ outbound?: string; rule_set?: string }>; final: string };
 		};
 		expect(json.route.final).toBe("🚀 节点选择");
 		expect(json.outbounds.some((o) => o.tag === "📹 油管视频")).toBe(false);
-		expect(json.route.rules.some((r) => r.outbound === "🚀 节点选择")).toBe(false);
+		const proxyRules = json.route.rules.filter((r) => r.outbound === "🚀 节点选择");
+		expect(proxyRules).toHaveLength(1);
+		expect(proxyRules[0]?.rule_set).toBe("apple-tvplus");
 	});
 
 	test("Category Edition", async () => {

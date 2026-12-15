@@ -3,6 +3,20 @@ import { regionTagForCode } from "../region-index";
 import { GEOX_CATEGORIES_CATEGORY, GEOX_CATEGORIES_GRANULAR } from "./categories";
 import type { RouteRuleDefinition } from "./types";
 
+const CN_OVERRIDE_RULE_SETS = ["apple-cn", "apple-update", "microsoft@cn", "steam@cn"] as const;
+const CN_DIRECT_RULE_SETS = [
+	"win-update",
+	"category-antivirus",
+	"category-games@cn",
+	"category-ecommerce@cn",
+	"geolocation-cn",
+	"cn",
+] as const;
+
+function directRules(sets: readonly string[], outbound: string): RouteRuleDefinition[] {
+	return sets.map((rule_set) => ({ rule_set, action: "route" as const, outbound }));
+}
+
 /**
  * `category`: one rule per target group.
  *
@@ -33,9 +47,7 @@ export const ROUTE_RULES_CATEGORY: RouteRuleDefinition[] = [
 	{ rule_set: "category-speedtest", action: "route", outbound: GROUP_TAGS.SPEEDTEST },
 	{ rule_set: "category-ntp", action: "route", outbound: GROUP_TAGS.NTP_SERVICES },
 	// CN overrides; each must precede the foreign rule it carves out of
-	{ rule_set: "apple-cn", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
-	{ rule_set: "microsoft@cn", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
-	{ rule_set: "steam@cn", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
+	...directRules(CN_OVERRIDE_RULE_SETS, GROUP_TAGS.CN_SERVICES),
 
 	// Development (huggingface is inside category-ai-chat-!cn, so it goes first)
 	{ rule_set: "huggingface", action: "route", outbound: GROUP_TAGS.DEV_TOOLS },
@@ -166,20 +178,8 @@ export const ROUTE_RULES_CATEGORY: RouteRuleDefinition[] = [
 	{ rule_set: "dropbox", action: "route", outbound: GROUP_TAGS.CLOUD },
 	{ rule_set: "mega", action: "route", outbound: GROUP_TAGS.CLOUD },
 
-	// Domestic (`cn` = tld-cn + geolocation-cn, which contains every `category-*-cn`)
-	{ rule_set: "win-update", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
-	{
-		rule_set: "category-antivirus",
-		action: "route",
-		outbound: GROUP_TAGS.CN_SERVICES,
-	},
-	{ rule_set: "category-games@cn", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
-	{
-		rule_set: "category-ecommerce@cn",
-		action: "route",
-		outbound: GROUP_TAGS.CN_SERVICES,
-	},
-	{ rule_set: "cn", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
+	// Domestic
+	...directRules(CN_DIRECT_RULE_SETS, GROUP_TAGS.CN_SERVICES),
 	{ rule_set: "cn-ip", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
 
 	// Shopping (`category-ecommerce` contains `ebay`)
@@ -291,7 +291,7 @@ export const ROUTE_RULES_GRANULAR: RouteRuleDefinition[] = [
 		action: "route",
 		outbound: getGranularOutbound("google", GROUP_TAGS.GOOGLE),
 	},
-	{ rule_set: "apple-cn", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
+	...directRules(CN_OVERRIDE_RULE_SETS, GROUP_TAGS.CN_SERVICES),
 	{
 		rule_set: "apple-tvplus",
 		action: "route",
@@ -301,11 +301,6 @@ export const ROUTE_RULES_GRANULAR: RouteRuleDefinition[] = [
 		rule_set: "apple",
 		action: "route",
 		outbound: getGranularOutbound("apple", GROUP_TAGS.APPLE),
-	},
-	{
-		rule_set: "microsoft@cn",
-		action: "route",
-		outbound: GROUP_TAGS.CN_SERVICES,
 	},
 	{
 		rule_set: "onedrive",
@@ -390,7 +385,6 @@ export const ROUTE_RULES_GRANULAR: RouteRuleDefinition[] = [
 	})),
 
 	// Games
-	{ rule_set: "steam@cn", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
 	...GEOX_CATEGORIES_GRANULAR.GAMES.geosite
 		.filter((tag) => tag !== "steam@cn")
 		.map((tag) => ({
@@ -451,13 +445,8 @@ export const ROUTE_RULES_GRANULAR: RouteRuleDefinition[] = [
 	{ rule_set: "cloudflare-ip", action: "route", outbound: GROUP_TAGS.CLOUD },
 
 	// CN
-	...GEOX_CATEGORIES_GRANULAR.CN.geosite.map((tag) => ({
-		rule_set: tag,
-		action: "route" as const,
-		outbound: GROUP_TAGS.CN_SERVICES,
-	})),
+	...directRules(CN_DIRECT_RULE_SETS, GROUP_TAGS.CN_SERVICES),
 	{ rule_set: "cn-ip", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
-	{ rule_set: "win-update", action: "route", outbound: GROUP_TAGS.CN_SERVICES },
 
 	// Fallback
 	{ rule_set: "geolocation-!cn", action: "route", outbound: GROUP_TAGS.NON_CN },
@@ -516,8 +505,15 @@ export const ROUTE_RULES_SOLO: RouteRuleDefinition[] = [
 	{ rule_set: "private", action: "route", outbound: GROUP_TAGS.DIRECT },
 	{ rule_set: "advertising", action: "reject" },
 	{ rule_set: "adblockfilters", action: "reject" },
-	{ rule_set: "cn", action: "route", outbound: GROUP_TAGS.DIRECT },
+	// Domestic services and system updates stay direct.
+	...directRules(CN_OVERRIDE_RULE_SETS, GROUP_TAGS.DIRECT),
+	...directRules(CN_DIRECT_RULE_SETS, GROUP_TAGS.DIRECT),
 	{ rule_set: "cn-ip", action: "route", outbound: GROUP_TAGS.DIRECT },
+	{ rule_set: "category-ntp", action: "route", outbound: GROUP_TAGS.DIRECT },
+	// Apple TV+ keeps using the proxy fallback even though `apple` covers it.
+	{ rule_set: "apple-tvplus", action: "route", outbound: GROUP_TAGS.PROXY },
+	{ rule_set: "apple", action: "route", outbound: GROUP_TAGS.DIRECT },
+	{ rule_set: "icloud", action: "route", outbound: GROUP_TAGS.DIRECT },
 	// P2P never goes through a proxy: it burns the quota and gets the exit flagged.
 	{ rule_set: "category-public-tracker", action: "route", outbound: GROUP_TAGS.DIRECT },
 	{ rule_set: "category-pt", action: "route", outbound: GROUP_TAGS.DIRECT },

@@ -63,13 +63,24 @@ export function resolveRouteRules(
 ): RouteRuleDefinition[] {
 	const fallback = resolveFinalOutbound(mode, "mihomo");
 	const seen = new Set<string>();
+	const rules = ROUTE_RULES_BY_MODE[mode];
 
-	return ROUTE_RULES_BY_MODE[mode].filter((rule) => {
+	return rules.filter((rule, index) => {
 		if (rule.action !== "route" || !rule.outbound) return true;
 		if (availableGroups && REGION_NODE_TAGS.has(rule.outbound)) {
 			if (!availableGroups.has(rule.outbound)) return false;
 		}
-		if (rule.outbound === fallback) return false;
+		if (rule.outbound === fallback) {
+			// A rule to the fallback is only redundant when no later rule can
+			// carve traffic out of a broader match (e.g. apple-tvplus before apple).
+			const overriddenLater = rules
+				.slice(index + 1)
+				.some(
+					(later) =>
+						later.action === "route" && Boolean(later.outbound) && later.outbound !== fallback,
+				);
+			if (!overriddenLater) return false;
+		}
 		const key = ruleKey(rule);
 		if (seen.has(key)) return false;
 		seen.add(key);
